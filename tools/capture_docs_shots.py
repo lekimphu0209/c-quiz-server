@@ -158,10 +158,17 @@ def login(drv, user, pwd):
     time.sleep(1.8)
 
 
+def force_light_theme(drv):
+    """Ep nen sang: main.jsx doc 'cquiz-dark' truoc first paint — dat '0' roi reload."""
+    drv.get(URL)
+    drv.execute_script("localStorage.setItem('cquiz-dark','0')")
+    drv.get(URL)
+
+
 def student_flow():
     drv = new_browser()
     try:
-        drv.get(URL)
+        force_light_theme(drv)
         WebDriverWait(drv, 15).until(EC.presence_of_element_located((By.TAG_NAME, 'input')))
         time.sleep(1.0)
         shot(drv, '01-login.png')
@@ -270,7 +277,7 @@ def student_flow():
 def admin_flow():
     drv = new_browser()
     try:
-        drv.get(URL)
+        force_light_theme(drv)
         login(drv, 'admin', 'admin123')
         # cho KPI/bieu do async render xong
         wait_text(drv, 'Ngân hàng câu hỏi', 10)
