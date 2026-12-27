@@ -1,0 +1,2 @@
+pages\Dashboard.jsx: accuracy
+pages\History.jsx: chính xác

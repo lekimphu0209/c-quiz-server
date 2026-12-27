@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   server:
     build:
@@ -7,14 +5,26 @@ services:
       dockerfile: Dockerfile.server
     container_name: c-quiz-server
     restart: unless-stopped
+    # 500 concurrent sessions need well over 512 open fds (sockets + db + log)
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
     ports:
-      - "5000:5000"
+      - "${HOST_PORT:-5001}:5000"
+    # NOTE: no .:/app bind mount here — it shadows the image's compiled binary
+    # with any stale ./server file on the host, and Docker Desktop's file sharing
+    # keeps serving the stale bytes to exec() even after the file is replaced.
     volumes:
-      - .:/app
       - c_quiz_db:/data
     environment:
       - PORT=5000
       - DB_PATH=/data/exam.db
+      - LOG_PATH=/app/logs/server.log
+      # true = seed mock 1 lần (bỏ qua nếu đã có), always = seed mỗi lần khởi động, false = tắt
+      - SEED_MOCK=${SEED_MOCK:-true}
+      # Docker Desktop: host clients share gateway IP -> per-IP cap would break multi-client demos; 0 = off
+      - MAX_CONN_PER_IP=${MAX_CONN_PER_IP:-0}
     networks:
       - quiz-net
 
@@ -33,6 +43,25 @@ services:
       - SERVER_PORT=5000
       - DISPLAY=:0
       - PYTHONDONTWRITEBYTECODE=1
+    depends_on:
+      - server
+    networks:
+      - quiz-net
+
+  # Web UI v2 (React + WS<->TCP gateway) — chạy song song với client-gui PyQt5.
+  # Mở http://localhost:8080 trên trình duyệt. Tắt riêng: docker compose stop web
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: c-quiz-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    environment:
+      - QUIZ_SERVER_HOST=server
+      - QUIZ_SERVER_PORT=5000
+      - PORT=8080
     depends_on:
       - server
     networks:

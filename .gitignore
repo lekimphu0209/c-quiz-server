@@ -52,11 +52,10 @@ TASKS.md
 *.a
 *.out
 *.exe
-server
-client
-exam_server
-exam_client
-test_runner
+/server
+/exam_server
+/exam_client
+/test_runner
 build/
 bin/
 out/
@@ -95,3 +94,13 @@ ENV/
 # Environment & Secret files
 .env
 .env.*
+
+# Node / Web build
+node_modules/
+dist/
+npm-debug.log*
+
+# Scratch & one-off artifacts
+tools/_*
+*_edits.json
+*.docx
