@@ -82,7 +82,18 @@ int handle_resume(request_t *req)
     room_t room;
     attempt_t attempt;
     char mask[ROOM_N_MAX + 1];
+    char auto_rid[16];
     long long remaining = 0;
+    int rid = 0;
+
+    // rid = 0 means "whichever exam of mine is still running" — used by web
+    // clients recovering after a page refresh, when the room id is unknown
+    if (parse_int(req->argv[2], &rid) == 0 && rid == 0) {
+        rid = db_resumable_room(req->sess->user_id, (long long)time(NULL));
+        if (rid <= 0) return reply_err(req, "NO_RESUMABLE", "no unfinished exam to resume");
+        snprintf(auto_rid, sizeof(auto_rid), "%d", rid);
+        req->argv[2] = auto_rid; /* argv slots point into a mutable payload copy, safe to re-point */
+    }
 
     if (exam_load_member(req, &room, &attempt) != 0) return -1;
     if (exam_check_active(req, &room, &attempt) != 0) return -1;

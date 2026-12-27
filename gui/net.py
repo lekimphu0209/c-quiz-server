@@ -1,9 +1,21 @@
+import logging
 import socket
 import struct
 import threading
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from proto import build_frame
+
+log = logging.getLogger("net")
+
+
+def _mask(cmd: str) -> str:
+    """Che mật khẩu trong REGISTER/LOGIN trước khi ghi log."""
+    parts = cmd.split("|")
+    if parts[0] in ("REGISTER", "LOGIN") and len(parts) > 2:
+        parts[2] = "***"
+        return "|".join(parts)
+    return cmd
 
 
 class NetThread(QThread):
@@ -36,8 +48,10 @@ class NetThread(QThread):
             if not self.isRunning():
                 self.start()
             self.connected.emit()
+            log.info("connected %s:%s", self.host, self.port)
             return True
-        except Exception:
+        except Exception as exc:
+            log.warning("connect %s:%s failed: %s", self.host, self.port, exc)
             self.sock = None
             self._running = False
             return False
@@ -47,13 +61,16 @@ class NetThread(QThread):
 
     def send(self, cmd: str) -> bool:
         if not self.is_connected():
+            log.warning("SEND dropped (not connected): %s", _mask(cmd)[:200])
             return False
         try:
             data = build_frame(cmd)
             with self._send_lock:
                 self.sock.sendall(data)
+            log.info("SEND %s", _mask(cmd)[:300])
             return True
-        except Exception:
+        except Exception as exc:
+            log.warning("send failed: %s", exc)
             self.close()
             self.disconnected.emit()
             return False
@@ -83,6 +100,7 @@ class NetThread(QThread):
                 if payload.startswith("EVT|"):
                     self.event.emit(payload)
                 else:
+                    log.info("RECV %s", payload[:300])
                     self.response.emit(payload)
             except Exception:
                 break
@@ -93,6 +111,7 @@ class NetThread(QThread):
             except Exception:
                 pass
             self.sock = None
+        log.warning("receive loop ended -> disconnected")
         self.disconnected.emit()
 
     def close(self):

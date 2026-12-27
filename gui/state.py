@@ -13,6 +13,7 @@ class AppState:
     room_owner: str = ""
     room_meta: dict = field(default_factory=dict)
     exam: dict = field(default_factory=dict)
+    monitor: dict = field(default_factory=dict)
     last_result: dict = field(default_factory=dict)
 
     def clear(self):
@@ -24,4 +25,5 @@ class AppState:
         self.room_owner = ""
         self.room_meta.clear()
         self.exam.clear()
+        self.monitor.clear()
         self.last_result.clear()

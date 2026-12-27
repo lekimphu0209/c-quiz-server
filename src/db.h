@@ -38,9 +38,11 @@ int db_user_create(const char *username, const char *pass_hash, const char *salt
 int db_user_find(const char *username, user_t *out);
 
 long long db_question_add(const question_t *question);
+int db_question_update(int qid, const question_t *question);
 int db_question_delete(int qid);
 int db_question_list(strbuf_t *sb);
 int db_question_count(const char *difficulty, const char *topic);
 int db_topic_exists(const char *topic);
+int db_topic_list(strbuf_t *sb);
 
 #endif

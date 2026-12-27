@@ -53,16 +53,23 @@ static int push_results(outbox_t *out, const room_t *room)
 
 int exam_finalize(outbox_t *out, const room_t *room)
 {
+    char event[64];
+
     if (db_begin() != DB_OK) return -1;
 
     // grade and close atomically so a crash never leaves half-graded rooms
-    if (db_room_finish(room->rid) < 0) {
+    if (db_room_finish(room->rid, (long long)time(NULL)) < 0) {
         db_rollback();
         return -1;
     }
     if (db_commit() != DB_OK) return -1;
     log_msg(LOG_INFO, "ROOM_FINISHED room=%d", room->rid);
-    return push_results(out, room);
+    if (push_results(out, room) != 0) return -1;
+    if (!room->is_practice) {
+        snprintf(event, sizeof(event), "EVT|ROOM_FINISHED|%d", room->rid);
+        room_broadcast(out, room->rid, 0, event);
+    }
+    return 0;
 }
 
 int exam_load_member(request_t *req, room_t *room, attempt_t *attempt)
@@ -125,7 +132,7 @@ int handle_start_room(request_t *req)
     if (room_load(req, &room) != 0) return -1;
     if (room.owner_id != req->sess->user_id) return reply_err(req, "FORBIDDEN", "only the owner can start");
     if (strcmp(room.status, "WAITING") != 0) return reply_err(req, "BAD_STATE", "room is not waiting");
-    if (db_room_member_count(room.rid) < 2) return reply_err(req, "BAD_STATE", "need at least 2 members");
+    if (db_room_member_count(room.rid) < 1) return reply_err(req, "BAD_STATE", "need at least 1 contestant");
     if (parse_exam_mix(room.difficulty, room.num_q, &mix) != 0 || !exam_mix_available(&mix, room.topic)) return reply_err(req, "NOT_ENOUGH_QUESTIONS", "question bank too small for this config");
     if (start_room_tx(&room, &mix) != 0) return reply_err(req, "INTERNAL", "database error");
 
@@ -163,6 +170,13 @@ int handle_submit(request_t *req)
 
     log_msg(LOG_INFO, "SUBMIT user=%s room=%d score=%d/%d", req->sess->username, room.rid, score, room.num_q);
     sb_appendf(reply_begin(req), "|%d|%d", score, room.num_q);
+
+    // proctor watches live progress through SUBMITTED events; scores stay hidden
+    if (!room.is_practice) {
+        char event[128];
+        snprintf(event, sizeof(event), "EVT|SUBMITTED|%d|%s", room.rid, req->sess->username);
+        room_broadcast(req->out, room.rid, req->sess->user_id, event);
+    }
 
     // last submission closes the room early for everyone
     if (db_room_pending(room.rid) == 0) exam_finalize(req->out, &room);
@@ -211,7 +225,7 @@ int handle_room_result(request_t *req)
 
     reply = reply_begin(req);
     sb_appendf(reply, "|%d", room.num_q);
-    for (i = 0; i < count; i++) sb_appendf(reply, "|%d:%s:%d:%lld", i + 1, rows[i].username, rows[i].score, rows[i].submit_ts);
+    for (i = 0; i < count; i++) sb_appendf(reply, "|%d:%s:%d:%lld:%d", i + 1, rows[i].username, rows[i].score, rows[i].submit_ts, rows[i].att_id);
     return 0;
 }
 

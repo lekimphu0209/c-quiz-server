@@ -16,7 +16,9 @@ long long db_room_insert(const room_spec_t *spec)
 
     if (rc < 0) return DB_ERROR;
     rid = db_last_insert_id();
-    if (db_attempt_add((int)rid, spec->owner_id) != DB_OK) return DB_ERROR;
+    // exam rooms treat the owner as proctor, not a contestant; practice rooms
+    // are the owner's own attempt so they still need the attempt row
+    if (spec->is_practice && db_attempt_add((int)rid, spec->owner_id) != DB_OK) return DB_ERROR;
     return rid;
 }
 
@@ -44,9 +46,9 @@ int db_room_get(int rid, room_t *out)
     return found;
 }
 
-int db_room_list(strbuf_t *sb, const char *status)
+int db_room_list(strbuf_t *sb, const char *status, const char *owner)
 {
-    sqlite3_stmt *stmt = db_prepare("SELECT r.rid, r.name, u.username, r.status, r.num_q, r.duration_sec, (SELECT COUNT(*) FROM attempts a WHERE a.rid = r.rid) FROM rooms r JOIN users u ON u.id = r.owner_id WHERE r.is_practice = 0 AND (? = 'ALL' OR r.status = ?) ORDER BY r.rid", "ss", status, status);
+    sqlite3_stmt *stmt = db_prepare("SELECT r.rid, r.name, u.username, r.status, r.num_q, r.duration_sec, (SELECT COUNT(*) FROM attempts a WHERE a.rid = r.rid) FROM rooms r JOIN users u ON u.id = r.owner_id WHERE r.is_practice = 0 AND (? = 'ALL' OR r.status = ?) AND (? = '' OR u.username = ?) ORDER BY CASE r.status WHEN 'WAITING' THEN 0 WHEN 'RUNNING' THEN 1 ELSE 2 END, r.rid DESC", "ssss", status, status, owner, owner);
 
     if (!stmt) return DB_ERROR;
     while (sqlite3_step(stmt) == SQLITE_ROW) {
@@ -103,9 +105,16 @@ int db_room_member_count(int rid)
     return db_query_int("SELECT COUNT(*) FROM attempts WHERE rid = ?", DB_ERROR, "i", rid);
 }
 
+int db_room_owner_id(int rid)
+{
+    return db_query_int("SELECT owner_id FROM rooms WHERE rid = ?", 0, "i", rid);
+}
+
 int db_user_busy_room(int user_id)
 {
-    return db_query_int("SELECT a.rid FROM attempts a JOIN rooms r ON r.rid = a.rid WHERE a.user_id = ? AND a.status = 'IN_PROGRESS' AND r.status IN ('WAITING', 'RUNNING') ORDER BY a.att_id DESC LIMIT 1", 0, "i", user_id);
+    // busy means contestant in a live attempt OR proctor of a waiting/running
+    // exam room; either way the user may not join, create or practice elsewhere
+    return db_query_int("SELECT rid FROM (SELECT a.rid AS rid FROM attempts a JOIN rooms r ON r.rid = a.rid WHERE a.user_id = ? AND a.status = 'IN_PROGRESS' AND r.status IN ('WAITING', 'RUNNING') UNION SELECT r2.rid FROM rooms r2 WHERE r2.owner_id = ? AND r2.is_practice = 0 AND r2.status IN ('WAITING', 'RUNNING')) LIMIT 1", 0, "ii", user_id, user_id);
 }
 
 int db_attempt_add(int rid, int user_id)

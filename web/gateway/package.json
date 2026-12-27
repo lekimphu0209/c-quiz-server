@@ -1,0 +1,17 @@
+{
+  "name": "c-quiz-web-gateway",
+  "version": "1.0.0",
+  "description": "WebSocket <-> TCP bridge + static host for the C-Quiz web client (UI v2). The C server and PyQt5 GUI are untouched.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

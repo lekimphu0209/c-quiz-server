@@ -32,22 +32,22 @@ class StatusBadge(QFrame):
         self.lbl_text.setText(status)
         if status == "WAITING":
             self.setStyleSheet(
-                "QFrame { background-color: rgba(16, 185, 129, 0.15); border: 1px solid #059669; border-radius: 12px; }"
+                "QFrame { background-color: #d1fae5; border: 1px solid #10b981; border-radius: 12px; }"
             )
-            self.dot.setStyleSheet("color: #10b981; font-size: 12px;")
-            self.lbl_text.setStyleSheet("color: #34d399; font-weight: 700;")
+            self.dot.setStyleSheet("color: #059669; font-size: 12px;")
+            self.lbl_text.setStyleSheet("color: #047857; font-weight: 700;")
         elif status == "RUNNING":
             self.setStyleSheet(
-                "QFrame { background-color: rgba(245, 158, 11, 0.15); border: 1px solid #d97706; border-radius: 12px; }"
+                "QFrame { background-color: #fef3c7; border: 1px solid #d97706; border-radius: 12px; }"
             )
-            self.dot.setStyleSheet("color: #f59e0b; font-size: 12px;")
-            self.lbl_text.setStyleSheet("color: #fbbf24; font-weight: 700;")
+            self.dot.setStyleSheet("color: #d97706; font-size: 12px;")
+            self.lbl_text.setStyleSheet("color: #b45309; font-weight: 700;")
         else:  # FINISHED
             self.setStyleSheet(
-                "QFrame { background-color: rgba(100, 116, 139, 0.15); border: 1px solid #475569; border-radius: 12px; }"
+                "QFrame { background-color: #e2e8f0; border: 1px solid #94a3b8; border-radius: 12px; }"
             )
-            self.dot.setStyleSheet("color: #94a3b8; font-size: 12px;")
-            self.lbl_text.setStyleSheet("color: #cbd5e1; font-weight: 700;")
+            self.dot.setStyleSheet("color: #64748b; font-size: 12px;")
+            self.lbl_text.setStyleSheet("color: #475569; font-weight: 700;")
 
 
 class QuestionMatrix(QWidget):
@@ -118,9 +118,9 @@ class QuestionMatrix(QWidget):
             is_cur = (idx == self.current_idx)
             is_ans = self.answered[idx]
 
-            bg = "#10b981" if is_ans else "#334155"
-            border = "2px solid #818cf8" if is_cur else "1px solid #475569"
-            color = "#ffffff" if (is_ans or is_cur) else "#94a3b8"
+            bg = "#10b981" if is_ans else "#ffffff"
+            border = "2px solid #6366f1" if is_cur else "1px solid #cbd5e1"
+            color = "#ffffff" if is_ans else ("#1e1b4b" if is_cur else "#64748b")
             font_weight = "800" if is_cur else "600"
 
             btn.setStyleSheet(f"""
@@ -176,15 +176,15 @@ class CountdownLabel(QLabel):
     def update_display(self):
         mins = self.remain // 60
         secs = self.remain % 60
-        self.setText(f"⏱  {mins:02d}:{secs:02d}")
+        self.setText(f"{mins:02d}:{secs:02d}")
 
         if self.remain <= 30:
             self.setStyleSheet("""
                 QLabel {
-                    color: #ef4444;
+                    color: #dc2626;
                     font-size: 18px;
                     font-weight: 800;
-                    background-color: rgba(239, 68, 68, 0.15);
+                    background-color: #fee2e2;
                     border: 1px solid #ef4444;
                     border-radius: 8px;
                     padding: 4px 10px;
@@ -193,11 +193,11 @@ class CountdownLabel(QLabel):
         else:
             self.setStyleSheet("""
                 QLabel {
-                    color: #818cf8;
+                    color: #4f46e5;
                     font-size: 18px;
                     font-weight: 700;
-                    background-color: rgba(99, 102, 241, 0.12);
-                    border: 1px solid #4f46e5;
+                    background-color: #e0e7ff;
+                    border: 1px solid #6366f1;
                     border-radius: 8px;
                     padding: 4px 10px;
                 }

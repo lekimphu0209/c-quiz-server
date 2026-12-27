@@ -1,0 +1,4 @@
+# GUI client (PyQt5) + tools
+PyQt5>=5.15,<6
+matplotlib>=3.7,<4
+python-docx>=1.1,<2   # tools/build_*.py report generators

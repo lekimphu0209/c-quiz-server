@@ -20,7 +20,8 @@ class QuestionTest(QuizTestCase):
         rows = reply.split("|")[1:]
         self.assertEqual(reply.split("|")[0], "OK")
         self.assertGreaterEqual(len(rows), 30)
-        self.assertEqual(len(rows[0].split(":")), 5)
+        # qid:content:correct:difficulty:topic:optA:optB:optC:optD:explanation
+        self.assertEqual(len(rows[0].split(":")), 10)
         self.assertIn("seeded 30 questions", self.server.log_text())
 
     def test_q02_admin_adds_question(self):
@@ -44,6 +45,41 @@ class QuestionTest(QuizTestCase):
         self.assertErr(admin.call("ADD_QUESTION|%s|Q?|A||C|D|1|easy|net|x" % admin.token), "BAD_ARGS")
         self.assertErr(admin.call("ADD_QUESTION|%s|Q?|A|B|C|D|x|easy|net|x" % admin.token), "BAD_ARGS")
         self.assertErr(admin.call("ADD_QUESTION|%s|Q?|A|B" % admin.token), "BAD_ARGS")
+
+    def test_q06_admin_edits_question(self):
+        admin = self.admin()
+        qid = int(admin.call(VALID_ADD % admin.token).split("|")[1])
+        reply = admin.call("EDIT_QUESTION|%s|%d|Noi dung moi?|E|F|G|H|2|hard|os|giai thich moi" % (admin.token, qid))
+        self.assertEqual(reply, "OK")
+        rows = self.server.query("SELECT content, opt_a, opt_d, correct_opt, difficulty, topic, explanation FROM questions WHERE qid = ?", (qid,))
+        self.assertEqual(rows, [("Noi dung moi?", "E", "H", 2, "hard", "os", "giai thich moi")])
+        listing = admin.call("LIST_QUESTIONS|" + admin.token)
+        self.assertIn("%d:Noi dung moi?:2:hard:os:E:F:G:H:giai thich moi" % qid, listing)
+
+    def test_edit_without_explanation_clears_it(self):
+        admin = self.admin()
+        qid = int(admin.call(VALID_ADD % admin.token).split("|")[1])
+        self.assertEqual(admin.call("EDIT_QUESTION|%s|%d|Q2?|A|B|C|D|0|medium|net" % (admin.token, qid)), "OK")
+        rows = self.server.query("SELECT explanation FROM questions WHERE qid = ?", (qid,))
+        self.assertEqual(rows, [("",)])
+
+    def test_edit_nonexistent_or_bad_qid(self):
+        admin = self.admin()
+        self.assertErr(admin.call("EDIT_QUESTION|%s|999999|Q?|A|B|C|D|1|easy|net|x" % admin.token), "NOTFOUND")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|abc|Q?|A|B|C|D|1|easy|net|x" % admin.token), "BAD_ARGS")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|-3|Q?|A|B|C|D|1|easy|net|x" % admin.token), "BAD_ARGS")
+
+    def test_edit_rejects_invalid_fields_and_keeps_row(self):
+        admin = self.admin()
+        qid = int(admin.call(VALID_ADD % admin.token).split("|")[1])
+        self.assertErr(admin.call("EDIT_QUESTION|%s|%d|Q?|A|B|C|D|9|easy|net|x" % (admin.token, qid)), "BAD_ARGS")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|%d|Q?|A|B|C|D|1|insane|net|x" % (admin.token, qid)), "BAD_ARGS")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|%d||A|B|C|D|1|easy|net|x" % (admin.token, qid)), "BAD_ARGS")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|%d|Q?|A||C|D|1|easy|net|x" % (admin.token, qid)), "BAD_ARGS")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|%d|Q?|A|B|C|D|x|easy|net|x" % (admin.token, qid)), "BAD_ARGS")
+        self.assertErr(admin.call("EDIT_QUESTION|%s|%d|Q?|A|B" % (admin.token, qid)), "BAD_ARGS")
+        rows = self.server.query("SELECT content, difficulty FROM questions WHERE qid = ?", (qid,))
+        self.assertEqual(rows, [("Noi dung?", "easy")])
 
     def test_q03_admin_deletes_question(self):
         admin = self.admin()
@@ -81,6 +117,7 @@ class QuestionTest(QuizTestCase):
         user = self.user("plain")
         self.assertErr(user.call(VALID_ADD % user.token), "FORBIDDEN")
         self.assertErr(user.call("LIST_QUESTIONS|" + user.token), "FORBIDDEN")
+        self.assertErr(user.call("EDIT_QUESTION|%s|1|Q?|A|B|C|D|1|easy|net|x" % user.token), "FORBIDDEN")
         self.assertErr(user.call("DEL_QUESTION|%s|1" % user.token), "FORBIDDEN")
         self.assertErr(user.call("IMPORT_CSV|%s|/tmp/x.csv" % user.token), "FORBIDDEN")
 

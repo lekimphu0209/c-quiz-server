@@ -1,5 +1,6 @@
 import os
-from PyQt5.QtCore import Qt
+from collections import deque
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
     QWidget,
     QLabel,
@@ -19,7 +20,12 @@ class LoginScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
+
+        self.req_timer = QTimer(self)
+        self.req_timer.setSingleShot(True)
+        self.req_timer.timeout.connect(self._on_req_timeout)
+
         self._init_ui()
 
     def _init_ui(self):
@@ -38,7 +44,7 @@ class LoginScreen(QWidget):
         lbl_title = QLabel("C-QUIZ SYSTEM")
         lbl_title.setProperty("heading", "true")
         lbl_title.setAlignment(Qt.AlignCenter)
-        lbl_title.setStyleSheet("font-size: 24px; font-weight: 900; color: #818cf8; letter-spacing: 1px;")
+        lbl_title.setStyleSheet("font-size: 24px; font-weight: 900; color: #4f46e5; letter-spacing: 1px;")
 
         lbl_subtitle = QLabel("Hệ thống thi trắc nghiệm trực tuyến")
         lbl_subtitle.setProperty("subheading", "true")
@@ -65,6 +71,20 @@ class LoginScreen(QWidget):
         self.ed_pass.setEchoMode(QLineEdit.Password)
         self.ed_pass.returnPressed.connect(self.do_login)
 
+        self.btn_eye = QPushButton("Hiện")
+        self.btn_eye.setProperty("secondary", "true")
+        self.btn_eye.setFixedWidth(56)
+        self.btn_eye.setCheckable(True)
+        self.btn_eye.setToolTip("Hiện/ẩn mật khẩu")
+        self.btn_eye.toggled.connect(
+            lambda on: self.ed_pass.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password)
+        )
+
+        pass_row = QHBoxLayout()
+        pass_row.setSpacing(8)
+        pass_row.addWidget(self.ed_pass)
+        pass_row.addWidget(self.btn_eye)
+
         # Buttons Row
         btn_layout = QHBoxLayout()
         self.btn_login = QPushButton("ĐĂNG NHẬP")
@@ -80,7 +100,7 @@ class LoginScreen(QWidget):
         # Status & Error
         self.lbl_status = QLabel("○ Chưa kết nối")
         self.lbl_status.setAlignment(Qt.AlignCenter)
-        self.lbl_status.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        self.lbl_status.setStyleSheet("color: #64748b; font-size: 12px;")
 
         self.lbl_error = QLabel("")
         self.lbl_error.setProperty("error", "true")
@@ -94,29 +114,45 @@ class LoginScreen(QWidget):
         card_layout.addSpacing(10)
         card_layout.addLayout(conn_row)
         card_layout.addWidget(self.ed_user)
-        card_layout.addWidget(self.ed_pass)
+        card_layout.addLayout(pass_row)
         card_layout.addLayout(btn_layout)
         card_layout.addWidget(self.lbl_error)
         card_layout.addWidget(self.lbl_status)
 
         main_layout.addWidget(card)
 
+    def _set_busy(self, busy: bool):
+        """Anti-freeze per spec: lock buttons + WaitCursor + 5s response timeout."""
+        self.btn_login.setEnabled(not busy)
+        self.btn_register.setEnabled(not busy)
+        self.setCursor(Qt.WaitCursor if busy else Qt.ArrowCursor)
+        if busy:
+            self.req_timer.start(5000)
+        else:
+            self.req_timer.stop()
+
+    def _on_req_timeout(self):
+        self.pending_cmds.clear()
+        self._set_busy(False)
+        self.show_error("Server không phản hồi. Vui lòng thử lại.")
+
     def on_enter(self):
         self.lbl_error.hide()
         self.ed_pass.clear()
-        self.pending_cmd = None
+        self.pending_cmds.clear()
+        self._set_busy(False)
         self.update_connection_status()
 
     def on_leave(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def update_connection_status(self):
         if self.net.is_connected():
             self.lbl_status.setText("● Đã kết nối")
-            self.lbl_status.setStyleSheet("color: #10b981; font-weight: 700; font-size: 12px;")
+            self.lbl_status.setStyleSheet("color: #059669; font-weight: 700; font-size: 12px;")
         else:
             self.lbl_status.setText("○ Chưa kết nối")
-            self.lbl_status.setStyleSheet("color: #94a3b8; font-size: 12px;")
+            self.lbl_status.setStyleSheet("color: #64748b; font-size: 12px;")
 
     def _ensure_connection(self) -> bool:
         if not self.net.is_connected():
@@ -143,8 +179,9 @@ class LoginScreen(QWidget):
         if not self._ensure_connection():
             return
 
-        self.pending_cmd = "LOGIN"
+        self.pending_cmds.append("LOGIN")
         self.net.send(build_cmd("LOGIN", u, p))
+        self._set_busy(True)
 
     def do_register(self):
         self.lbl_error.hide()
@@ -164,15 +201,16 @@ class LoginScreen(QWidget):
         if not self._ensure_connection():
             return
 
-        self.pending_cmd = "REGISTER"
+        self.pending_cmds.append("REGISTER")
         self.net.send(build_cmd("REGISTER", u, p))
+        self._set_busy(True)
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        self._set_busy(False)
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             _, friendly_msg = parse_err(payload)
@@ -203,8 +241,9 @@ class LoginScreen(QWidget):
                     )
                     if reply == QMessageBox.Yes:
                         self.app_state.room_id = rid
-                        self.pending_cmd = "RESUME"
+                        self.pending_cmds.append("RESUME")
                         self.net.send(build_cmd("RESUME", token, rid))
+                        self._set_busy(True)
                         return
 
                 self.goto("dashboard")

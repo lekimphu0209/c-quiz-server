@@ -65,10 +65,24 @@ class AuthTest(QuizTestCase):
         self.assertErr(client.call("LOGOUT|" + "0" * 32), "NOT_AUTHENTICATED")
         self.assertErr(client.call("LOGOUT"), "NOT_AUTHENTICATED")
 
-    def test_token_bound_to_connection(self):
+    def test_token_bearer_reattach_contract(self):
+        # tokens are bearer credentials (like web session cookies): a fresh
+        # connection presenting a valid token re-attaches to the identity so
+        # browser refresh can recover the session. single-session is kept by
+        # kicking the previous connection, and unknown tokens are still rejected.
         owner = self.user("own")
-        thief = self.connect()
-        self.assertErr(thief.call("LOGOUT|" + owner.token), "NOT_AUTHENTICATED")
+        fresh = self.connect()
+        self.assertTrue(fresh.call("STATS|" + owner.token).startswith("OK|"))
+        import time
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            if owner.is_closed():
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("previous connection was not kicked on re-attach")
+        stranger = self.connect()
+        self.assertErr(stranger.call("STATS|" + "0" * 32), "NOT_AUTHENTICATED")
 
     def test_a14_ping(self):
         self.assertEqual(self.connect().call("PING"), "OK|PONG")

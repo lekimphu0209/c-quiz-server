@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -10,6 +11,65 @@
 #include "session.h"
 
 static const char *const DUMMY_SALT = "0000000000000000";
+
+// ---- login brute-force throttle ----
+// handlers run serialized under the protocol core lock, so this static
+// table needs no extra mutex
+#define LOGIN_MAX_FAILS 5
+#define LOGIN_LOCK_SEC 60
+#define FAIL_TABLE_SIZE 64
+
+static struct {
+    char    username[USERNAME_MAX + 1];
+    int     fails;
+    time_t  locked_until;
+} g_fail_table[FAIL_TABLE_SIZE];
+
+static int fail_slot(const char *username)
+{
+    int free_idx = -1;
+    int i = 0;
+
+    for (i = 0; i < FAIL_TABLE_SIZE; i++) {
+        if (g_fail_table[i].username[0] == '\0') {
+            if (free_idx < 0) free_idx = i;
+            continue;
+        }
+        if (strcmp(g_fail_table[i].username, username) == 0) return i;
+    }
+    return free_idx;
+}
+
+// returns remaining lock seconds, 0 when the user may try
+static int login_locked_secs(const char *username)
+{
+    int idx = fail_slot(username);
+    time_t now = time(NULL);
+
+    if (idx < 0 || g_fail_table[idx].username[0] == '\0') return 0;
+    if (g_fail_table[idx].locked_until <= now) return 0;
+    return (int)(g_fail_table[idx].locked_until - now);
+}
+
+static void login_fail_record(const char *username)
+{
+    int idx = fail_slot(username);
+
+    if (idx < 0) return;  // table full: skip tracking rather than evict
+    snprintf(g_fail_table[idx].username, sizeof(g_fail_table[idx].username), "%s", username);
+    if (++g_fail_table[idx].fails >= LOGIN_MAX_FAILS) {
+        g_fail_table[idx].locked_until = time(NULL) + LOGIN_LOCK_SEC;
+        log_msg(LOG_WARN, "user=%s locked for %ds after %d failed logins",
+                username, LOGIN_LOCK_SEC, g_fail_table[idx].fails);
+    }
+}
+
+static void login_fail_clear(const char *username)
+{
+    int idx = fail_slot(username);
+
+    if (idx >= 0 && g_fail_table[idx].username[0] != '\0') memset(&g_fail_table[idx], 0, sizeof(g_fail_table[idx]));
+}
 
 static int valid_username(const char *name)
 {
@@ -77,10 +137,20 @@ int handle_login(request_t *req)
     int resume_rid = 0;
 
     if (req->sess->user_id != 0) return reply_err(req, "ALREADY_LOGGED_IN", "connection already authenticated");
+    int locked = login_locked_secs(req->argv[1] ? req->argv[1] : "");
+    if (locked > 0) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "too many failed attempts, retry in %ds", locked);
+        return reply_err(req, "LOCKED", msg);
+    }
     memset(&user, 0, sizeof(user));
     verified = verify_credentials(req->argv[1], req->argv[2], &user);
     if (verified < 0) return reply_err(req, "INTERNAL", "database error");
-    if (!verified) return reply_err(req, "BAD_CREDENTIALS", "invalid username or password");
+    if (!verified) {
+        login_fail_record(req->argv[1]);
+        return reply_err(req, "BAD_CREDENTIALS", "invalid username or password");
+    }
+    login_fail_clear(req->argv[1]);
     if (random_hex(token, TOKEN_HEX_LEN) != 0) return reply_err(req, "INTERNAL", "entropy unavailable");
     if (session_login(req->sess, &user, token) != 0) return reply_err(req, "ALREADY_LOGGED_IN", "account has an active session");
 

@@ -1,3 +1,4 @@
+from collections import deque
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QWidget,
@@ -21,7 +22,7 @@ class PracticeDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Cấu hình Luyện tập")
-        self.setFixedSize(360, 280)
+        self.setFixedSize(460, 380)
         self._init_ui()
 
     def _init_ui(self):
@@ -99,7 +100,7 @@ class DashboardScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
         self._init_ui()
 
     def _init_ui(self):
@@ -190,7 +191,7 @@ class DashboardScreen(QWidget):
 
         lbl_desc = QLabel(desc)
         lbl_desc.setWordWrap(True)
-        lbl_desc.setStyleSheet("color: #94a3b8; font-size: 13px; line-height: 1.4;")
+        lbl_desc.setStyleSheet("color: #64748b; font-size: 13px; line-height: 1.4;")
 
         btn = QPushButton("Truy cập →")
         btn.setStyleSheet(f"background-color: {accent_color}; border-radius: 6px; font-weight: 700;")
@@ -208,10 +209,10 @@ class DashboardScreen(QWidget):
         role_text = "Quản trị viên (Admin)" if self.app_state.role == "admin" else "Thí sinh"
         self.lbl_role.setText(f"Vai trò: {role_text}")
         self.btn_admin.setVisible(self.app_state.role == "admin")
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def on_leave(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def go_lobby(self):
         self.goto("lobby")
@@ -220,7 +221,7 @@ class DashboardScreen(QWidget):
         dlg = PracticeDialog(self)
         if dlg.exec_() == QDialog.Accepted:
             num_q, sec, diff, topic = dlg.get_config()
-            self.pending_cmd = "PRACTICE"
+            self.pending_cmds.append("PRACTICE")
             self.net.send(build_cmd("PRACTICE", self.app_state.token, num_q, sec, diff, topic))
 
     def do_logout(self):
@@ -231,15 +232,14 @@ class DashboardScreen(QWidget):
             QMessageBox.Yes | QMessageBox.No,
         )
         if reply == QMessageBox.Yes:
-            self.pending_cmd = "LOGOUT"
+            self.pending_cmds.append("LOGOUT")
             self.net.send(build_cmd("LOGOUT", self.app_state.token))
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             _, friendly_msg = parse_err(payload)

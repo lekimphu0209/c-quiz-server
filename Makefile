@@ -12,9 +12,21 @@ TEST_BIN := $(patsubst tests/unit/%.c,$(BUILD)/%,$(TEST_SRC))
 
 VALGRIND := valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=99
 
-.PHONY: all test itest check valgrind clean
+.PHONY: all test itest check valgrind clean release asan
 
 all: server
+
+# hardened optimized build for production deployments
+release: CFLAGS := -std=c11 -Wall -Wextra -Werror -pedantic -pthread -O2 -DNDEBUG \
+	-D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -Isrc -D_DEFAULT_SOURCE
+release: LDLIBS := -pie -pthread -lsqlite3
+release: clean server
+
+# sanitizer build for local bug hunting
+asan: CFLAGS := -std=c11 -Wall -Wextra -pedantic -pthread -g -O1 \
+	-fsanitize=address,undefined -fno-omit-frame-pointer -Isrc -D_DEFAULT_SOURCE
+asan: LDLIBS := -fsanitize=address,undefined -pthread -lsqlite3
+asan: clean server
 
 server: $(LIB_OBJ) $(BUILD)/server.o
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)

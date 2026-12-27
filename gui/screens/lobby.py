@@ -1,3 +1,4 @@
+from collections import deque
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
     QWidget,
@@ -25,7 +26,7 @@ class CreateRoomDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Tạo phòng thi mới")
-        self.setFixedSize(440, 420)
+        self.setFixedSize(520, 560)
         self._init_ui()
 
     def _init_ui(self):
@@ -93,7 +94,7 @@ class CreateRoomDialog(QDialog):
         form.addLayout(diff_row)
 
         self.lbl_ratio_hint = QLabel("Tổng tỷ lệ: 20 / 20")
-        self.lbl_ratio_hint.setStyleSheet("color: #10b981; font-size: 11px;")
+        self.lbl_ratio_hint.setStyleSheet("color: #059669; font-size: 11px;")
         form.addWidget(self.lbl_ratio_hint)
 
         # Topic
@@ -132,10 +133,10 @@ class CreateRoomDialog(QDialog):
         needed = self.spn_n.value()
         if total == needed:
             self.lbl_ratio_hint.setText(f"✓ Tổng tỷ lệ: {total} / {needed} (Khớp)")
-            self.lbl_ratio_hint.setStyleSheet("color: #10b981; font-weight: 700; font-size: 11px;")
+            self.lbl_ratio_hint.setStyleSheet("color: #059669; font-weight: 700; font-size: 11px;")
         else:
             self.lbl_ratio_hint.setText(f"⚠ Tổng tỷ lệ: {total} / {needed} (Chưa khớp)")
-            self.lbl_ratio_hint.setStyleSheet("color: #ef4444; font-weight: 700; font-size: 11px;")
+            self.lbl_ratio_hint.setStyleSheet("color: #dc2626; font-weight: 700; font-size: 11px;")
 
     def validate_and_accept(self):
         name = self.ed_name.text().strip()
@@ -165,7 +166,7 @@ class LobbyScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
         self.selected_room = None
 
         self.refresh_timer = QTimer(self)
@@ -189,7 +190,7 @@ class LobbyScreen(QWidget):
         lbl_title = QLabel("SẢNH PHÒNG THI TRỰC TUYẾN")
         lbl_title.setProperty("heading", "true")
 
-        self.btn_refresh = QPushButton("🔄 Làm mới")
+        self.btn_refresh = QPushButton("Làm mới")
         self.btn_refresh.setProperty("secondary", "true")
         self.btn_refresh.setFixedWidth(110)
         self.btn_refresh.clicked.connect(self.refresh_rooms)
@@ -211,7 +212,7 @@ class LobbyScreen(QWidget):
         filter_bar.addWidget(self.cmb_filter)
         filter_bar.addStretch()
 
-        self.btn_create = QPushButton("＋ TẠO PHÒNG MỚI")
+        self.btn_create = QPushButton("+ TẠO PHÒNG MỚI")
         self.btn_create.setProperty("success", "true")
         self.btn_create.clicked.connect(self.do_create_room)
         filter_bar.addWidget(self.btn_create)
@@ -237,7 +238,7 @@ class LobbyScreen(QWidget):
         self.btn_join.setEnabled(False)
         self.btn_join.clicked.connect(self.do_join_room)
 
-        self.btn_result = QPushButton("📊 XEM KẾT QUẢ")
+        self.btn_result = QPushButton("XEM KẾT QUẢ")
         self.btn_result.setProperty("secondary", "true")
         self.btn_result.setEnabled(False)
         self.btn_result.clicked.connect(self.do_view_result)
@@ -248,7 +249,7 @@ class LobbyScreen(QWidget):
         layout.addLayout(actions_bar)
 
     def on_enter(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
         self.selected_room = None
         self.btn_join.setEnabled(False)
         self.btn_result.setEnabled(False)
@@ -257,11 +258,11 @@ class LobbyScreen(QWidget):
 
     def on_leave(self):
         self.refresh_timer.stop()
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def refresh_rooms(self):
         flt = self.cmb_filter.currentText()
-        self.pending_cmd = "LIST_ROOMS"
+        self.pending_cmds.append("LIST_ROOMS")
         self.net.send(build_cmd("LIST_ROOMS", self.app_state.token, flt))
 
     def on_selection_changed(self):
@@ -294,14 +295,14 @@ class LobbyScreen(QWidget):
                 "diff": diff,
                 "topic": topic,
             }
-            self.pending_cmd = "CREATE_ROOM"
+            self.pending_cmds.append("CREATE_ROOM")
             self.net.send(build_cmd("CREATE_ROOM", self.app_state.token, name, n, sec, diff, topic))
 
     def do_join_room(self):
         if not self.selected_room:
             return
         rid = self.selected_room["rid"]
-        self.pending_cmd = "JOIN"
+        self.pending_cmds.append("JOIN")
         self.net.send(build_cmd("JOIN", self.app_state.token, rid))
 
     def do_view_result(self):
@@ -310,15 +311,14 @@ class LobbyScreen(QWidget):
         rid = self.selected_room["rid"]
         self.app_state.room_id = rid
         self.app_state.room_name = self.selected_room["name"]
-        self.pending_cmd = "ROOM_RESULT"
+        self.pending_cmds.append("ROOM_RESULT")
         self.net.send(build_cmd("ROOM_RESULT", self.app_state.token, rid))
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             _, friendly_msg = parse_err(payload)
@@ -348,7 +348,7 @@ class LobbyScreen(QWidget):
 
                 self.tbl_rooms.setItem(row_idx, 4, QTableWidgetItem(n))
                 self.tbl_rooms.setItem(row_idx, 5, QTableWidgetItem(sec))
-                self.tbl_rooms.setItem(row_idx, 6, QTableWidgetItem(f"{mem} / 20"))
+                self.tbl_rooms.setItem(row_idx, 6, QTableWidgetItem(f"{mem} / 50"))
 
         elif cmd == "CREATE_ROOM":
             if parts[0] == "OK" and len(parts) >= 2:
@@ -361,7 +361,7 @@ class LobbyScreen(QWidget):
                     "n": created.get("n", 20),
                     "sec": created.get("sec", 1800),
                     "diff": created.get("diff", "mixed"),
-                    "members": [self.app_state.username],
+                    "members": [],
                 }
                 self.goto("waiting")
 

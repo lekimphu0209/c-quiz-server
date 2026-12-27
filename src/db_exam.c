@@ -96,7 +96,7 @@ static int pending_attempts(int rid, int *att_ids, int max_ids)
     return count;
 }
 
-int db_room_finish(int rid)
+int db_room_finish(int rid, long long now)
 {
     int att_ids[FINISH_BATCH];
     int count = pending_attempts(rid, att_ids, FINISH_BATCH);
@@ -105,9 +105,9 @@ int db_room_finish(int rid)
 
     if (count < 0) return DB_ERROR;
 
-    // grade unsubmitted work with submit_ts 0 to mark auto-submit
+    // grade unsubmitted work at the moment the room closed (early end, deadline, last submit)
     for (i = 0; i < count; i++) {
-        score = db_attempt_submit(att_ids[i], 0);
+        score = db_attempt_submit(att_ids[i], now);
         if (score < 0) return DB_ERROR;
         log_msg(LOG_INFO, "AUTO_SUBMIT room=%d att=%d score=%d", rid, att_ids[i], score);
     }
@@ -117,15 +117,16 @@ int db_room_finish(int rid)
 
 int db_room_results(int rid, result_row_t *rows, int max_rows)
 {
-    sqlite3_stmt *stmt = db_prepare("SELECT a.user_id, u.username, COALESCE(a.score, 0), COALESCE(a.submit_ts, 0) FROM attempts a JOIN users u ON u.id = a.user_id WHERE a.rid = ? ORDER BY COALESCE(a.score, 0) DESC, COALESCE(a.submit_ts, 0) = 0, a.submit_ts, a.att_id", "i", rid);
+    sqlite3_stmt *stmt = db_prepare("SELECT a.att_id, a.user_id, u.username, COALESCE(a.score, 0), COALESCE(a.submit_ts, 0) FROM attempts a JOIN users u ON u.id = a.user_id WHERE a.rid = ? ORDER BY COALESCE(a.score, 0) DESC, COALESCE(a.submit_ts, 0) = 0, a.submit_ts, a.att_id", "i", rid);
     int count = 0;
 
     if (!stmt) return DB_ERROR;
     while (count < max_rows && sqlite3_step(stmt) == SQLITE_ROW) {
-        rows[count].user_id = sqlite3_column_int(stmt, 0);
-        db_column_copy(stmt, 1, rows[count].username, sizeof(rows[count].username));
-        rows[count].score = sqlite3_column_int(stmt, 2);
-        rows[count].submit_ts = sqlite3_column_int64(stmt, 3);
+        rows[count].att_id = sqlite3_column_int(stmt, 0);
+        rows[count].user_id = sqlite3_column_int(stmt, 1);
+        db_column_copy(stmt, 2, rows[count].username, sizeof(rows[count].username));
+        rows[count].score = sqlite3_column_int(stmt, 3);
+        rows[count].submit_ts = sqlite3_column_int64(stmt, 4);
         count++;
     }
     sqlite3_finalize(stmt);

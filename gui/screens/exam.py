@@ -1,4 +1,6 @@
+from collections import deque
 from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (
     QWidget,
     QLabel,
@@ -10,6 +12,7 @@ from PyQt5.QtWidgets import (
     QMessageBox,
     QFrame,
     QScrollArea,
+    QShortcut,
 )
 from proto import build_cmd, parse_err, unescape_field
 from widgets import QuestionMatrix, CountdownLabel
@@ -23,7 +26,7 @@ class ExamScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
 
         self.current_q = 1
         self.total_q = 0
@@ -46,7 +49,7 @@ class ExamScreen(QWidget):
         self.timer_label = CountdownLabel(600)
         self.timer_label.time_up.connect(self.on_time_up)
 
-        self.btn_submit = QPushButton("⚑ NỘP BÀI")
+        self.btn_submit = QPushButton("NỘP BÀI")
         self.btn_submit.setProperty("success", "true")
         self.btn_submit.setFixedSize(130, 42)
         self.btn_submit.setStyleSheet(
@@ -74,7 +77,7 @@ class ExamScreen(QWidget):
         left_layout.setSpacing(12)
 
         lbl_matrix_title = QLabel("MA TRẬN CÂU HỎI")
-        lbl_matrix_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #cbd5e1;")
+        lbl_matrix_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #475569;")
         left_layout.addWidget(lbl_matrix_title)
 
         matrix_scroll = QScrollArea()
@@ -89,17 +92,17 @@ class ExamScreen(QWidget):
         # Legend
         legend_layout = QHBoxLayout()
         legend_layout.setSpacing(10)
-        lbl_ans = QLabel("🟩 Đã làm")
-        lbl_ans.setStyleSheet("color: #10b981; font-size: 11px; font-weight: 600;")
-        lbl_unans = QLabel("⬛ Chưa làm")
-        lbl_unans.setStyleSheet("color: #94a3b8; font-size: 11px; font-weight: 600;")
+        lbl_ans = QLabel("● Đã làm")
+        lbl_ans.setStyleSheet("color: #059669; font-size: 11px; font-weight: 600;")
+        lbl_unans = QLabel("○ Chưa làm")
+        lbl_unans.setStyleSheet("color: #64748b; font-size: 11px; font-weight: 600;")
         legend_layout.addWidget(lbl_ans)
         legend_layout.addWidget(lbl_unans)
         legend_layout.addStretch()
         left_layout.addLayout(legend_layout)
 
         self.lbl_progress = QLabel("Đã làm: 0/0 câu")
-        self.lbl_progress.setStyleSheet("font-size: 13px; font-weight: 700; color: #38bdf8;")
+        self.lbl_progress.setStyleSheet("font-size: 13px; font-weight: 700; color: #0284c7;")
         left_layout.addWidget(self.lbl_progress)
 
         main_content.addWidget(left_box)
@@ -114,11 +117,11 @@ class ExamScreen(QWidget):
         # Question Index & Difficulty Header
         q_header = QHBoxLayout()
         self.lbl_q_idx = QLabel("Câu 1 / 10")
-        self.lbl_q_idx.setStyleSheet("font-size: 18px; font-weight: 800; color: #f8fafc;")
+        self.lbl_q_idx.setStyleSheet("font-size: 18px; font-weight: 800; color: #0f172a;")
 
         self.lbl_diff_badge = QLabel("Trung bình")
         self.lbl_diff_badge.setStyleSheet(
-            "background-color: rgba(56, 189, 248, 0.2); color: #38bdf8; "
+            "background-color: #e0f2fe; color: #0284c7; "
             "padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;"
         )
 
@@ -131,11 +134,19 @@ class ExamScreen(QWidget):
         # Question Text Box
         self.lbl_content = QLabel("Nội dung câu hỏi đang được tải...")
         self.lbl_content.setWordWrap(True)
+        self.lbl_content.setAlignment(Qt.AlignTop)
         self.lbl_content.setStyleSheet(
-            "font-size: 15px; font-weight: 600; color: #f1f5f9; line-height: 1.5; "
-            "background-color: #0f172a; padding: 16px; border: 1px solid #334155; border-radius: 8px;"
+            "font-size: 15px; font-weight: 600; color: #1e293b; line-height: 1.5; "
+            "background-color: #f8fafc; padding: 16px; border: 1px solid #e2e8f0; border-radius: 8px;"
         )
-        right_layout.addWidget(self.lbl_content)
+
+        content_scroll = QScrollArea()
+        content_scroll.setWidgetResizable(True)
+        content_scroll.setMaximumHeight(170)
+        content_scroll.setFrameShape(QFrame.NoFrame)
+        content_scroll.setStyleSheet("background: transparent; border: none;")
+        content_scroll.setWidget(self.lbl_content)
+        right_layout.addWidget(content_scroll)
 
         # Options Radio Group
         self.opt_group = QButtonGroup(self)
@@ -148,24 +159,26 @@ class ExamScreen(QWidget):
         for i, letter in enumerate(labels):
             rdo = QRadioButton(f"{letter}. Đang tải...")
             rdo.setCursor(Qt.PointingHandCursor)
+            # NoFocus: arrow keys stay free for question navigation shortcuts
+            rdo.setFocusPolicy(Qt.NoFocus)
             rdo.setStyleSheet("""
                 QRadioButton {
                     font-size: 14px;
                     font-weight: 500;
-                    color: #e2e8f0;
+                    color: #1e293b;
                     padding: 10px 14px;
-                    background-color: #1e293b;
-                    border: 1px solid #334155;
+                    background-color: #ffffff;
+                    border: 1px solid #cbd5e1;
                     border-radius: 8px;
                 }
                 QRadioButton:hover {
-                    background-color: #273549;
+                    background-color: #eef2ff;
                     border-color: #6366f1;
                 }
                 QRadioButton:checked {
-                    background-color: rgba(99, 102, 241, 0.2);
+                    background-color: #e0e7ff;
                     border: 2px solid #6366f1;
-                    color: #ffffff;
+                    color: #1e1b4b;
                     font-weight: 700;
                 }
             """)
@@ -189,7 +202,12 @@ class ExamScreen(QWidget):
         self.btn_next.setFixedSize(130, 40)
         self.btn_next.clicked.connect(self.go_next)
 
+        lbl_hint = QLabel("← → chuyển câu · A–D / 1–4 chọn đáp án")
+        lbl_hint.setStyleSheet("color: #64748b; font-size: 11px;")
+
         nav_row.addWidget(self.btn_prev)
+        nav_row.addStretch()
+        nav_row.addWidget(lbl_hint)
         nav_row.addStretch()
         nav_row.addWidget(self.btn_next)
         right_layout.addLayout(nav_row)
@@ -197,8 +215,16 @@ class ExamScreen(QWidget):
         main_content.addWidget(right_box, stretch=1)
         layout.addLayout(main_content)
 
+        # Keyboard shortcuts: Left/Right navigate, A-D or 1-4 pick an answer
+        QShortcut(QKeySequence(Qt.Key_Left), self, self.go_prev)
+        QShortcut(QKeySequence(Qt.Key_Right), self, self.go_next)
+        for i, key in enumerate((Qt.Key_A, Qt.Key_B, Qt.Key_C, Qt.Key_D)):
+            QShortcut(QKeySequence(key), self, lambda idx=i: self._key_select(idx))
+        for i, key in enumerate((Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4)):
+            QShortcut(QKeySequence(key), self, lambda idx=i: self._key_select(idx))
+
     def on_enter(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
         exam = getattr(self.app_state, "exam", {})
         if not exam:
             return
@@ -234,7 +260,7 @@ class ExamScreen(QWidget):
 
     def on_leave(self):
         self.timer_label.stop_countdown()
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def show_question(self, q_idx: int):
         if q_idx < 1 or q_idx > self.total_q or not self.questions:
@@ -250,11 +276,11 @@ class ExamScreen(QWidget):
         diff_text = {"easy": "Dễ", "medium": "Trung bình", "hard": "Khó"}.get(diff, diff)
         self.lbl_diff_badge.setText(diff_text)
         if diff == "easy":
-            self.lbl_diff_badge.setStyleSheet("background-color: rgba(16, 185, 129, 0.2); color: #34d399; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;")
+            self.lbl_diff_badge.setStyleSheet("background-color: #d1fae5; color: #047857; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;")
         elif diff == "hard":
-            self.lbl_diff_badge.setStyleSheet("background-color: rgba(239, 68, 68, 0.2); color: #f87171; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;")
+            self.lbl_diff_badge.setStyleSheet("background-color: #fee2e2; color: #dc2626; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;")
         else:
-            self.lbl_diff_badge.setStyleSheet("background-color: rgba(56, 189, 248, 0.2); color: #38bdf8; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;")
+            self.lbl_diff_badge.setStyleSheet("background-color: #e0f2fe; color: #0284c7; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;")
 
         self.lbl_content.setText(q.get("content", ""))
 
@@ -273,6 +299,10 @@ class ExamScreen(QWidget):
 
         self.btn_prev.setEnabled(q_idx > 1)
         self.btn_next.setEnabled(q_idx < self.total_q)
+
+    def _key_select(self, idx: int):
+        if 0 <= idx < len(self.radio_opts) and self.radio_opts[idx].isEnabled():
+            self.radio_opts[idx].click()
 
     def on_option_clicked(self, opt_idx: int):
         if self._updating_radios:
@@ -314,7 +344,7 @@ class ExamScreen(QWidget):
         mode = self.app_state.exam.get("mode", "room")
         rid = self.app_state.exam.get("rid", 0)
         cmd_name = "PRACTICE_SUBMIT" if mode == "practice" else "SUBMIT"
-        self.pending_cmd = cmd_name
+        self.pending_cmds.append(cmd_name)
         self.net.send(build_cmd(cmd_name, self.app_state.token, rid))
 
     def on_time_up(self):
@@ -325,11 +355,13 @@ class ExamScreen(QWidget):
         self._send_submit()
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        # ANSWER replies are bare "OK" — they carry no pending slot
+        if payload == "OK":
+            return
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             code, friendly_msg = parse_err(payload)

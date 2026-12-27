@@ -1,0 +1,145 @@
+Mảng là cấu trúc dữ liệu có đặc điểm nào?;Phần tử nằm rải rác;Các phần tử cùng kiểu lưu liên tiếp trong bộ nhớ;Chỉ lưu chuỗi;Không truy cập được;1;easy;algo;Mảng cho truy cập trực tiếp qua chỉ số.
+Ngăn xếp hoạt động theo nguyên tắc nào?;FIFO;LIFO;Ngẫu nhiên;Ưu tiên;2;easy;algo;Vào sau ra trước như chồng đĩa.
+Hàng đợi hoạt động theo nguyên tắc nào?;FIFO;LIFO;Ngẫu nhiên;Ưu tiên;0;easy;algo;Vào trước ra trước như xếp hàng.
+Độ phức tạp của truy cập phần tử mảng qua chỉ số là?;O(n);O(log n);O(1);O(n log n);3;easy;algo;Tính địa chỉ trực tiếp từ chỉ số.
+Ký hiệu O lớn dùng để mô tả điều gì?;Bộ nhớ vật lý;Tốc độ mạng;Cận trên tiệm cận của độ tăng chi phí thuật toán;Số dòng mã nguồn;1;easy;algo;Big O mô tả tăng trưởng theo kích thước đầu vào.
+Thuật toán tìm kiếm tuyến tính duyệt dữ liệu thế nào?;Chia đôi mảng;Từng phần tử từ đầu đến cuối;Theo cây nhị phân;Ngẫu nhiên;2;easy;algo;Linear search kiểm tra lần lượt đến khi thấy.
+Danh sách liên kết khác mảng ở điểm nào?;Nút lưu rời rạc và nối nhau bằng con trỏ;Luôn nhanh hơn mảng;Không cần bộ nhớ;Chỉ lưu số nguyên;3;easy;algo;Mỗi nút chứa dữ liệu và con trỏ tới nút kế.
+Cây nhị phân có tối đa bao nhiêu con ở mỗi nút?;Một;Hai;Ba;Bốn;0;easy;algo;Mỗi nút có con trái và con phải.
+Tìm kiếm nhị phân có độ phức tạp bao nhiêu trên mảng đã sắp xếp?;O(log n);O(n);O(1);O(n log n);1;medium;algo;Mỗi bước loại bỏ một nửa không gian tìm kiếm.
+DFS duyệt đồ thị theo cách nào?;Theo từng lớp;Đi sâu một nhánh tới cùng rồi quay lui;Theo trọng số;Ngẫu nhiên;2;medium;algo;DFS thường dùng ngăn xếp hoặc đệ quy.
+Quicksort có độ phức tạp trung bình bao nhiêu?;O(n);O(n bình phương);O(log n);O(n log n);3;medium;algo;Chia để trị quanh pivot cho trung bình n log n.
+Hash table cho phép tra cứu trung bình trong thời gian bao nhiêu?;O(1);O(n);O(log n);O(n log n);0;medium;algo;Hàm băm tính vị trí lưu trữ trực tiếp.
+BFS khác DFS ở điểm nào?;Duyệt theo từng lớp gần gốc trước;Luôn nhanh hơn;Dùng ngăn xếp thay hàng đợi;Không dùng được cho đồ thị;1;medium;algo;BFS dùng hàng đợi và tìm đường ngắn nhất không trọng số.
+Trong cây nhị phân tìm kiếm các khóa nhỏ hơn nút nằm ở đâu?;Cây con phải;Nút gốc;Lá;Cây con trái;2;medium;algo;Bên trái nhỏ hơn bên phải lớn hơn.
+Đệ quy là kỹ thuật gì?;Hàm tự gọi lại chính nó với bài toán nhỏ hơn;Vòng lặp lồng nhau;Chia đôi mảng;Sắp xếp nổi bọt;3;medium;algo;Cần điều kiện dừng để tránh tràn ngăn xếp.
+Trường hợp xấu nhất của quicksort xảy ra khi nào?;Mảng ngẫu nhiên;Pivot luôn là phần tử cực trị của dãy;Mảng đã có pivot giữa;Không bao giờ xảy ra;0;medium;algo;Chọn pivot kém làm độ phức tạp thành n bình phương.
+Thuật toán Dijkstra tìm đường đi ngắn nhất trong điều kiện nào?;Đồ thị có cạnh âm;Mọi đồ thị;Đồ thị có trọng số cạnh không âm;Chỉ cây;1;hard;algo;Cạnh âm làm giả định chốt nhãn không còn đúng.
+Heap nhị phân thỏa mãn tính chất nào với max heap?;Cha luôn nhỏ hơn con;Cây hoàn chỉnh và cha lớn hơn hoặc bằng con;Lá luôn lớn nhất;Con trái lớn hơn con phải;2;hard;algo;Max heap cho phép lấy phần tử lớn nhất trong O(1).
+Sắp xếp ổn định nghĩa là gì?;Luôn chạy nhanh;Dùng ít bộ nhớ;Không dùng đệ quy;Giữ nguyên thứ tự tương đối của các khóa bằng nhau;3;hard;algo;Merge sort ổn định còn quicksort thì không.
+Độ phức tạp trung bình của chèn vào cây nhị phân tìm kiếm cân bằng là?;O(log n);O(n);O(1);O(n log n);0;hard;algo;Cây cân bằng có chiều cao log n.
+Thuật toán KMP tìm chuỗi con cải tiến nhờ điều gì?;Bảng tiền xử lý tiền tố hậu tố tránh so sánh lại;Dùng hai vòng lặp;Băm toàn bộ văn bản;Chia đôi chuỗi;1;hard;algo;KMP chạy tuyến tính theo độ dài văn bản.
+Bài toán ba lô 0/1 thường giải bằng kỹ thuật nào?;Tham lam;Chia để trị;Quay lui thuần túy;Quy hoạch động;2;hard;algo;Bảng phương án theo số vật và sức chứa.
+Thuật toán sắp xếp nào có độ phức tạp xấu nhất O(n log n) trong mọi trường hợp?;Quicksort;Merge sort;Bubble sort;Insertion sort;3;hard;algo;Merge sort luôn chia đôi đều bất kể dữ liệu.
+Tô màu đồ thị với k màu là bài toán thuộc lớp nào?;Lớp P đa thức;NP đầy đủ với k từ ba trở lên;Luôn giải được tuyến tính;Lớp logspace;0;hard;algo;Graph coloring là NP complete kinh điển.
+Hàm nào in dữ liệu ra màn hình trong C?;scanf;printf;strlen;malloc;1;easy;c;printf là hàm xuất chuẩn trong stdio.h.
+Ký tự kết thúc chuỗi trong C là gì?;Dấu chấm;Dấu cách;Byte 0;Dấu xuống dòng;2;easy;c;Chuỗi C kết thúc bằng ký tự NUL mã 0.
+Từ khóa nào khai báo hằng số trong C?;const;static;register;extern;0;easy;c;const cấm gán lại sau khi khởi tạo.
+Chỉ số hợp lệ nhỏ nhất của mảng trong C là bao nhiêu?;1;-1;Tùy kích thước mảng;0;3;easy;c;Mảng trong C đánh chỉ số từ 0.
+Hàm main chuẩn trong C trả về kiểu nào?;int;void;char;float;0;easy;c;main trả int báo trạng thái kết thúc chương trình.
+Toán tử nào lấy địa chỉ của biến?;Dấu sao;Dấu và một ngôi;Dấu chấm;Dấu phẩy;1;easy;c;Toán tử và một ngôi trả về địa chỉ biến.
+Vòng lặp nào luôn thực hiện thân ít nhất một lần?;for;while;do while;Không vòng nào;2;easy;c;do while kiểm tra điều kiện sau khi chạy thân.
+Kiểu dữ liệu nào lưu một ký tự đơn trong C?;int;string;byte;char;3;easy;c;char lưu một byte ký tự.
+Hàm malloc cấp phát bộ nhớ ở vùng nào?;Heap;Stack;Thanh ghi;Code segment;0;medium;c;malloc lấy bộ nhớ động trên heap.
+Hàm strcmp trả về 0 khi nào?;Hai chuỗi khác độ dài;Chuỗi thứ nhất lớn hơn;Hai chuỗi giống hệt nhau;Một trong hai chuỗi rỗng;2;medium;c;strcmp so sánh từng ký tự và trả 0 khi bằng nhau.
+Truyền tham số vào hàm trong C theo cách nào?;Truyền tham chiếu;Truyền giá trị;Truyền con trỏ hằng;Truyền tên biến;1;medium;c;C luôn truyền bản sao giá trị muốn đổi biến ngoài phải dùng con trỏ.
+Vì sao nên dùng snprintf thay sprintf?;Nhanh hơn;Hỗ trợ Unicode;Giới hạn kích thước chống tràn bộ đệm;Không cần include;2;medium;c;snprintf nhận kích thước buffer đích nên không ghi quá.
+Dereference con trỏ NULL trong C gây ra điều gì?;Trả về 0;Lỗi biên dịch;Tự cấp phát bộ nhớ;Hành vi không xác định thường là segfault;3;medium;c;Đây là undefined behavior của chương trình.
+static đặt trước biến toàn cục trong C có tác dụng gì?;Giới hạn phạm vi liên kết trong một file;Cấp phát trên stack;Biến chỉ đọc;Chia sẻ giữa các tiến trình;0;medium;c;Static ở file scope nghĩa là internal linkage.
+Trong biểu thức tên mảng suy biến thành gì?;Một struct;Con trỏ tới phần tử đầu tiên;Một hằng nguyên;Bản sao mảng;1;medium;c;Mảng suy biến thành con trỏ tới phần tử đầu.
+pthread_mutex_lock dùng để làm gì?;Tạo thread mới;Kết thúc thread;Bảo vệ vùng găng khỏi truy cập đồng thời;Gửi tín hiệu;2;medium;c;Mutex đảm bảo loại trừ lẫn nhau trên vùng tới hạn.
+Chuyện gì xảy ra nếu free hai lần cùng một con trỏ?;Không sao cả;Lỗi biên dịch;Bộ nhớ được giải phóng hai lần an toàn;Hành vi không xác định có thể hỏng heap;3;hard;c;Double free là undefined behavior nghiêm trọng.
+strncpy với chuỗi nguồn dài hơn n thì sao?;Đích luôn có byte 0 cuối;Đích có thể không kết thúc bằng byte 0;Trả về NULL;Lỗi biên dịch;1;hard;c;Phải tự gán byte 0 ở cuối vùng đích.
+Valgrind báo definitely lost nghĩa là gì?;Vẫn còn con trỏ tới vùng nhớ;Đọc ngoài vùng nhớ;Mất hết con trỏ tới vùng nhớ chưa free;Thread bị deadlock;2;hard;c;Đây là rò rỉ bộ nhớ chắc chắn cần free.
+Biểu thức thay đổi cùng một biến hai lần trong một câu lệnh trong C ra sao?;Tính trái sang phải;Lỗi biên dịch;Luôn cho kết quả xác định;Hành vi không xác định;3;hard;c;Vi phạm quy tắc sequence nên kết quả không đoán được.
+Từ khóa volatile báo điều gì cho trình biên dịch?;Không tối ưu hóa vì giá trị có thể đổi ngoài chương trình;Biến lưu trên ROM;Tăng tốc truy cập;Biến dùng chung giữa hai file;0;hard;c;volatile buộc đọc lại mỗi lần dùng.
+Khi truyền mảng vào hàm thì sizeof tham số đó bằng bao nhiêu?;Kích thước cả mảng;Kích thước con trỏ;Số phần tử;Không xác định;1;hard;c;Tham số mảng suy biến thành con trỏ nên sizeof bằng kích thước con trỏ.
+Tràn số nguyên có dấu trong C có hành vi thế nào?;Bao quanh modulo;Bẫy ngoại lệ;Hành vi không xác định;Giới hạn về giá trị lớn nhất;2;hard;c;Tràn số có dấu là undefined behavior còn unsigned thì modulo.
+Con trỏ hàm trong C dùng để làm gì?;Tăng tốc vòng lặp;Trỏ tới biến static;Không có tác dụng thực tế;Gọi hàm gián tiếp qua địa chỉ của hàm;3;hard;c;Con trỏ hàm lưu địa chỉ hàm thường cho callback.
+SQL là viết tắt của cụm từ nào?;Structured Query Language;Simple Query Language;Standard Query Language;Sequential Query Language;0;easy;db;SQL là ngôn ngữ truy vấn có cấu trúc cho cơ sở dữ liệu quan hệ.
+Lệnh SQL nào lấy dữ liệu từ bảng?;INSERT;UPDATE;SELECT;DELETE;2;easy;db;SELECT đọc một hoặc nhiều cột từ bảng.
+Khóa chính của bảng dùng để làm gì?;Mã hóa dữ liệu;Nén bảng;Tăng tốc mạng;Định danh duy nhất mỗi bản ghi;3;easy;db;Primary key không trùng và không null.
+Mệnh đề nào lọc bản ghi trong SELECT?;WHERE;ORDER BY;GROUP BY;LIMIT;0;easy;db;WHERE đặt điều kiện chọn dòng.
+Lệnh nào thêm bản ghi mới vào bảng?;UPDATE;INSERT;CREATE;ALTER;1;easy;db;INSERT INTO thêm một hoặc nhiều dòng.
+SQLite lưu toàn bộ cơ sở dữ liệu ở đâu?;Trên máy chủ riêng;Trong một file đơn;Trong RAM;Trên đám mây;2;easy;db;SQLite nhúng vào ứng dụng không cần dịch vụ riêng.
+Lệnh nào xóa bản ghi khỏi bảng?;DROP;TRUNCATE;DELETE;REMOVE;3;easy;db;DELETE FROM xóa dòng theo điều kiện WHERE.
+Khóa ngoại trong cơ sở dữ liệu quan hệ là gì?;Cột tham chiếu khóa chính của bảng khác;Cột mã hóa;Cột tự tăng;Cột chỉ mục;1;easy;db;Foreign key ràng buộc toàn vẹn giữa hai bảng.
+Mệnh đề GROUP BY dùng để làm gì?;Sắp xếp kết quả;Gộp các dòng có cùng giá trị để tính tổng hợp;Xóa nhóm dữ liệu;Tạo bảng nhóm;2;medium;db;GROUP BY đi cùng hàm COUNT SUM AVG.
+Prepared statement giúp chống mối đe dọa nào?;Tấn công chèn SQL;Tràn bộ đệm;Nghe lén mạng;Từ chối dịch vụ;3;medium;db;Tham số được tách khỏi câu lệnh nên không thể chèn mã SQL.
+Giao dịch trong cơ sở dữ liệu đảm bảo thuộc tính nào?;ACID;BASE;FIFO;LRU;0;medium;db;Nguyên tử nhất quán cô lập và bền vững.
+INNER JOIN trả về những bản ghi nào?;Mọi bản ghi cả hai bảng;Các cặp khớp điều kiện ở cả hai bảng;Chỉ bảng bên trái;Chỉ bảng bên phải;1;medium;db;INNER JOIN chỉ giữ các dòng có khóa khớp nhau.
+Chỉ mục trong cơ sở dữ liệu giúp điều gì?;Mã hóa bảng;Tăng dung lượng lưu trữ;Nén dữ liệu;Tăng tốc truy vấn tìm kiếm;3;medium;db;Index thường là cây B cho phép tìm nhanh theo cột.
+Hàm nào đếm số bản ghi trong SQL?;COUNT;SUM;AVG;MAX;0;medium;db;COUNT đếm dòng thỏa điều kiện.
+Chế độ WAL của SQLite mang lại lợi ích gì?;Nén dữ liệu tốt hơn;Đọc ghi đồng thời tốt hơn;Mã hóa file dữ liệu;Không cần transaction;2;medium;db;Reader không bị writer chặn trong chế độ WAL.
+Chuẩn hóa cơ sở dữ liệu nhằm mục đích gì?;Tăng dư thừa dữ liệu;Giảm dư thừa và bất thường khi cập nhật;Tăng kích thước file;Làm chậm truy vấn;1;medium;db;Các dạng chuẩn tách bảng để tránh lặp dữ liệu.
+Isolation level read committed ngăn hiện tượng nào?;Phantom read hoàn toàn;Đọc dữ liệu chưa commit;Mọi xung đột ghi;Deadlock;2;hard;db;Dirty read bị chặn nhưng phantom vẫn có thể xảy ra.
+Thứ tự thực thi logic của câu SELECT trong SQL là gì?;SELECT rồi FROM rồi WHERE;FROM rồi WHERE rồi GROUP BY rồi HAVING rồi SELECT;WHERE rồi FROM rồi SELECT;GROUP BY trước FROM;1;hard;db;Nguồn bảng được xác định trước khi lọc và chọn cột.
+MVCC trong cơ sở dữ liệu nghĩa là gì?;Nén đa phiên bản;Đồng bộ đa luồng;Kiểm soát đồng thời bằng nhiều phiên bản dữ liệu;Mã hóa nhiều lớp;3;hard;db;Mỗi giao dịch nhìn thấy một snapshot nhất quán.
+LEFT JOIN khác INNER JOIN thế nào?;Giữ mọi dòng bảng trái kể cả không khớp bên phải;Giống hệt INNER JOIN;Chỉ giữ dòng khớp;Nhanh hơn mọi trường hợp;0;hard;db;Cột bên phải nhận NULL khi không có dòng khớp.
+Khi nào nên chọn phản chuẩn hóa?;Khi cần giảm join cho truy vấn đọc nhiều chấp nhận dư thừa kiểm soát;Khi thiếu ổ cứng;Khi cần tăng dư thừa tùy ý;Không bao giờ;1;hard;db;Denormalization là đánh đổi giữa đọc nhanh và nhất quán.
+Kế hoạch thực thi truy vấn cho biết điều gì?;Mật khẩu người dùng;Cách cơ sở dữ liệu sẽ duyệt bảng và dùng chỉ mục;Lịch sử giao dịch;Dung lượng ổ đĩa;2;hard;db;EXPLAIN hiển thị chiến lược tối ưu của bộ xử lý truy vấn.
+Foreign key với ON DELETE CASCADE nghĩa là gì?;Cấm xóa mọi bản ghi;Xóa chậm;Xóa bản ghi con khi bản ghi cha bị xóa;Sao chép bản ghi con;3;hard;db;Ràng buộc lan truyền thao tác xóa theo quan hệ.
+Trong chế độ WAL của SQLite dữ liệu mới trước hết được ghi vào đâu?;File chính ngay lập tức;File write ahead log;Bảng chỉ mục;Thanh ghi CPU;0;hard;db;Checkpoint sau đó mới chuyển trang vào file chính.
+Giao thức nào thuộc tầng ứng dụng trong mô hình TCP/IP?;HTTP;TCP;IP;Ethernet;0;easy;net;HTTP chạy trên TCP và thuộc tầng ứng dụng.
+Địa chỉ IPv4 có độ dài bao nhiêu bit?;16 bit;32 bit;64 bit;128 bit;1;easy;net;IPv4 dài 32 bit còn IPv6 dài 128 bit.
+Port mặc định của giao thức HTTPS là bao nhiêu?;80;21;443;25;2;easy;net;HTTP dùng port 80 còn HTTPS dùng port 443.
+Giao thức nào phân giải tên miền thành địa chỉ IP?;NAT;DHCP;ARP;DNS;3;easy;net;DNS ánh xạ tên miền sang địa chỉ IP.
+TCP là giao thức có đặc điểm nào?;Hướng kết nối tin cậy;Không kết nối;Không đảm bảo thứ tự;Chỉ dùng trong LAN;0;easy;net;TCP thiết lập kết nối và đảm bảo truyền tin cậy.
+Thiết bị nào hoạt động chủ yếu ở tầng mạng của mô hình OSI?;Hub;Router;Repeater;Switch;1;easy;net;Router định tuyến gói tin ở tầng mạng.
+Mô hình OSI có bao nhiêu tầng?;4;5;7;6;2;easy;net;OSI gồm 7 tầng từ vật lý đến ứng dụng.
+Giao thức nào cấp phát địa chỉ IP động cho máy trạm?;ARP;DNS;FTP;DHCP;3;easy;net;DHCP cấp IP và cấu hình mạng tự động.
+Công cụ dòng lệnh nào dùng ICMP echo để kiểm tra máy đích?;ping;ssh;ftp;telnet;0;easy;net;ping gửi ICMP echo request và chờ reply.
+Bắt tay ba bước của TCP gồm trình tự nào?;SYN - SYN/ACK - ACK;SYN - ACK - SYN/ACK;ACK - SYN - FIN;SYN - SYN - ACK;0;medium;net;Client gửi SYN server trả SYN/ACK client gửi ACK.
+UDP phù hợp nhất cho ứng dụng nào?;Truyền file tin cậy;Gửi email;Streaming video và thoại;Duyệt web HTTPS;2;medium;net;UDP không truyền lại nên phù hợp dữ liệu thời gian thực.
+Địa chỉ mạng con có tiền tố /24 tương đương subnet mask nào?;255.255.0.0;255.255.255.0;255.0.0.0;255.255.255.255;1;medium;net;Tiền tố /24 nghĩa là 24 bit mạng.
+Chức năng chính của NAT là gì?;Mã hóa gói tin;Chia nhỏ gói tin;Định tuyến động;Ánh xạ địa chỉ IP riêng sang IP công cộng;3;medium;net;NAT cho nhiều máy trong LAN dùng chung một IP công cộng.
+Dịch vụ DNS thường dùng port nào?;25;53;110;143;1;medium;net;DNS dùng port 53 trên cả UDP và TCP.
+TCP đảm bảo truyền tin cậy chủ yếu nhờ cơ chế nào?;Định tuyến tĩnh;Nén dữ liệu;Số thứ tự và ACK truyền lại;Broadcast;2;medium;net;Mỗi byte có số thứ tự và bên nhận phải xác nhận.
+Điểm khác nhau cơ bản giữa switch và hub là gì?;Switch chuyển frame theo địa chỉ MAC còn hub phát tới mọi cổng;Hub nhanh hơn switch;Switch chỉ dùng cho mạng không dây;Không có khác biệt;0;medium;net;Switch học bảng MAC còn hub lặp lại tín hiệu.
+Giao thức ARP dùng để làm gì?;Cấp phát IP động;Tìm địa chỉ MAC tương ứng với một địa chỉ IP;Phân giải tên miền;Mã hóa đường truyền;1;medium;net;ARP quảng bá hỏi ai đang giữ một IP trong LAN.
+Cơ chế cửa sổ trượt của TCP dùng để làm gì?;Điều khiển luồng tránh quá tải bên nhận;Định tuyến gói tin;Mã hóa dữ liệu;Gom kênh truyền;0;hard;net;Bên gửi chỉ được gửi tối đa bằng cửa sổ bên nhận thông báo.
+Trạng thái TIME_WAIT của TCP tồn tại nhằm mục đích gì?;Tiết kiệm bộ nhớ;Đảm bảo gói tin cũ không lẫn vào kết nối mới cùng bộ bốn thông tin;Tăng tốc bắt tay;Chống tấn công SYN flood;1;hard;net;TIME_WAIT kéo dài hai lần MSL để gói trễ hết hạn.
+MSS trong TCP quyết định điều gì?;Số kết nối tối đa;Tốc độ xung nhịp;Kích thước dữ liệu tối đa trong một segment;Độ dài header;2;hard;net;MSS thường bằng MTU trừ header IP và TCP.
+Trong giai đoạn slow start cửa sổ nghẽn cwnd của TCP biến đổi thế nào?;Giảm đều theo thời gian;Không đổi;Tăng tuyến tính mỗi RTT;Tăng theo hàm mũ cho tới ngưỡng ssthresh;3;hard;net;Mỗi ACK hợp lệ làm cwnd tăng nên gần gấp đôi sau mỗi RTT.
+Mạng con /26 có tối đa bao nhiêu địa chỉ host khả dụng?;62;64;30;126;0;hard;net;/26 có 64 địa chỉ trừ network và broadcast còn 62 host.
+BGP thuộc loại giao thức nào?;Định tuyến nội miền;Định tuyến liên miền giữa các hệ tự trị;Giao thức tầng ứng dụng;Giao thức chuyển mạch VLAN;1;hard;net;BGP là EGP chạy giữa các autonomous system.
+Khi phát hiện mất gói qua ba ACK trùng lặp TCP Reno phản ứng thế nào?;Đóng kết nối ngay;Tăng cửa sổ nghẽn;Truyền lại nhanh gói mất và giảm cửa sổ nghẽn;Chuyển sang UDP;2;hard;net;Fast retransmit không chờ timeout và cwnd giảm một nửa.
+Thuật ngữ AIMD trong điều khiển nghẽn TCP nghĩa là gì?;Tăng lũy thừa giảm lũy thừa;Tăng không đổi giảm không đổi;Tăng nhân đôi giảm tuyến tính;Tăng tuyến tính giảm theo nhân;3;hard;net;Cửa sổ tăng cộng một mỗi RTT và giảm nhân khi mất gói.
+Lệnh nào liệt kê tiến trình đang chạy trên Linux?;ls;cd;cat;ps;3;easy;os;ps hiển thị danh sách tiến trình.
+File descriptor số 0 mặc định là luồng nào?;stdout;stdin;stderr;socket;1;easy;os;0 là stdin 1 là stdout 2 là stderr.
+Hàm fork() tạo ra điều gì?;Thread mới;Socket mới;Tiến trình con;File mới;2;easy;os;fork nhân bản tiến trình hiện tại.
+Lệnh chmod dùng để làm gì?;Đổi quyền truy cập file;Đổi chủ sở hữu file;Xóa file;Nén file;0;easy;os;chmod sửa bit quyền đọc ghi thực thi.
+Kernel của hệ điều hành là gì?;Ứng dụng đồ họa;Trình biên dịch;Trình duyệt;Phần lõi quản lý tài nguyên phần cứng;3;easy;os;Kernel cấp phát CPU bộ nhớ và thiết bị cho chương trình.
+Đường dẫn bắt đầu bằng dấu gạch chéo trong Linux gọi là gì?;Đường dẫn tương đối;Đường dẫn mềm;Đường dẫn tuyệt đối;Liên kết cứng;2;easy;os;Đường dẫn tuyệt đối bắt đầu từ thư mục gốc.
+Lệnh kill không tham số gửi tín hiệu nào cho tiến trình?;SIGKILL;SIGSTOP;SIGTERM;SIGINT;2;easy;os;SIGTERM cho phép tiến trình dọn dẹp trước khi thoát.
+Shell trong Linux là gì?;Chương trình giao tiếp dòng lệnh với người dùng;Phần cứng máy tính;Giao thức mạng;Hệ quản trị cơ sở dữ liệu;0;easy;os;Shell nhận lệnh và gọi chương trình tương ứng.
+Hàm fork() trả về giá trị gì ở tiến trình con?;PID tiến trình cha;-1;0;PID tiến trình con;2;medium;os;Con nhận 0 còn cha nhận PID của con.
+Khác biệt chính giữa thread và process là gì?;Mỗi thread có PID riêng độc lập;Thread dùng chung không gian địa chỉ trong cùng process;Process nhẹ hơn thread;Không có khác biệt;1;medium;os;Các thread chia sẻ bộ nhớ của tiến trình.
+Tiến trình zombie xuất hiện khi nào?;Con chạy quá lâu;Hết bộ nhớ;Tiến trình bị treo;Cha chưa wait sau khi con đã kết thúc;3;medium;os;Zombie chỉ còn mục trong bảng tiến trình chờ cha đọc mã thoát.
+Tín hiệu SIGPIPE phát sinh khi nào?;Ghi vào pipe hoặc socket mà phía kia đã đóng;Chia cho 0;Hết bộ nhớ;Nhấn Ctrl Z;0;medium;os;Server mạng thường bỏ qua SIGPIPE để tự xử lý lỗi ghi.
+Race condition là gì?;Hai tiến trình chạy an toàn;Lỗi cú pháp chương trình;Tràn ngăn xếp;Kết quả phụ thuộc thứ tự thực thi không kiểm soát được;3;medium;os;Cần đồng bộ hóa để tránh race condition.
+WSL2 chạy Linux theo cơ chế nào?;Giả lập system call;Máy ảo nhẹ với kernel Linux thật;Biên dịch chéo;Container Docker;1;medium;os;WSL2 dùng kernel Linux chạy trong máy ảo tối ưu.
+Page fault xảy ra khi nào?;Chia cho 0;Hết dung lượng đĩa;Truy cập trang bộ nhớ chưa ánh xạ trong RAM;Socket bị đóng;2;medium;os;Hệ điều hành nạp trang từ đĩa hoặc báo lỗi nếu không hợp lệ.
+Pipe trong Linux dùng để làm gì?;Chia sẻ màn hình;Truyền dữ liệu một chiều giữa các tiến trình;Tạo thread mới;Định tuyến gói IP;1;medium;os;Pipe nối stdout tiến trình này với stdin tiến trình kia.
+Copy on write trong fork nghĩa là gì?;Sao chép toàn bộ bộ nhớ ngay lập tức;Con không có bộ nhớ riêng;Cha con dùng chung trang nhớ cho tới khi một bên ghi;Chỉ sao chép ngăn xếp;2;hard;os;COW tiết kiệm thời gian và bộ nhớ khi fork.
+Thrashing trong hệ điều hành là hiện tượng gì?;CPU rảnh quá nhiều;Ổ đĩa bị hỏng;Mạng bị nghẽn;Hệ thống mất phần lớn thời gian hoán đổi trang thay vì chạy chương trình;3;hard;os;Xảy ra khi tổng working set vượt bộ nhớ vật lý.
+Mutex khác spinlock ở điểm nào?;Mutex ngủ chờ còn spinlock quay vòng chờ chủ động;Không khác nhau;Spinlock chỉ dùng trong user space;Mutex nhanh hơn mọi trường hợp;0;hard;os;Spinlock phù hợp khóa rất ngắn trong kernel.
+TLB trong hệ thống bộ nhớ ảo là gì?;Bảng trang chính;Bộ đệm ánh xạ địa chỉ ảo sang vật lý;Vùng nhớ swap;Thanh ghi CPU;1;hard;os;TLB lưu các ánh xạ trang để tránh duyệt bảng trang.
+Priority inversion xảy ra khi nào?;CPU quá tải hoàn toàn;Thread không được lập lịch;Luồng ưu tiên cao chờ khóa do luồng ưu tiên thấp giữ trong khi luồng trung bình chiếm CPU;Kernel panic;2;hard;os;Giải pháp thường là thừa kế ưu tiên.
+Inode trong Linux chứa thông tin gì?;Toàn bộ nội dung file;Tên file duy nhất;Mật khẩu chủ sở hữu;Metadata của file như quyền và con trỏ khối dữ liệu;3;hard;os;Tên file nằm trong thư mục còn inode giữ metadata.
+epoll edge triggered khác level triggered thế nào?;Edge chỉ thông báo một lần khi trạng thái thay đổi còn level báo lặp lại khi còn dữ liệu;Edge luôn chậm hơn;Level không dùng được với socket;Không có khác biệt;0;hard;os;Edge triggered buộc đọc hết dữ liệu mỗi lần được báo.
+Điều kiện nào là một trong bốn điều kiện Coffman gây deadlock?;Chia sẻ tài nguyên tự do;Khóa lồng nhau không giữ và chờ;Loại trừ lẫn nhau giữ và chờ không thu hồi và chờ vòng tròn;Lập lịch ưu tiên;1;hard;os;Đủ cả bốn điều kiện deadlock mới có thể xảy ra.
+HTTP là viết tắt của cụm từ nào?;HyperText Transfer Protocol;High Transfer Text Protocol;HyperText Transmission Process;Host Transfer Protocol;0;easy;web;HTTP truyền siêu văn bản giữa client và server.
+Phương thức HTTP nào thường dùng để lấy tài nguyên?;POST;GET;DELETE;PUT;1;easy;web;GET chỉ đọc dữ liệu không thay đổi trạng thái.
+Mã trạng thái 200 của HTTP nghĩa là gì?;Chuyển hướng;Không tìm thấy;Thành công;Lỗi server;2;easy;web;2xx là nhóm thành công và 200 là OK.
+Mã trạng thái 404 nghĩa là gì?;Lỗi server;Cấm truy cập;Hết thời gian chờ;Không tìm thấy tài nguyên;3;easy;web;Server không có tài nguyên tại đường dẫn yêu cầu.
+HTML dùng để làm gì trong trang web?;Tạo cấu trúc nội dung;Tạo kiểu trình bày;Xử lý logic server;Lưu cơ sở dữ liệu;0;easy;web;HTML định nghĩa các phần tử và bố cục nội dung.
+CSS có vai trò nào?;Truy vấn dữ liệu;Định dạng trình bày trang web;Nén hình ảnh;Mã hóa kết nối;1;easy;web;CSS điều khiển màu sắc font và bố cục.
+JavaScript chạy chủ yếu ở đâu trên trang web?;Trình duyệt của người dùng;Chỉ trên server;Trong cơ sở dữ liệu;Trên router;2;easy;web;JS thực thi phía client tạo tương tác động.
+URL là gì?;Một ngôn ngữ lập trình;Một giao thức mạng;Một hệ điều hành;Địa chỉ định vị tài nguyên trên web;3;easy;web;URL gồm scheme host đường dẫn và tham số.
+Phương thức POST khác GET ở điểm nào?;POST gửi dữ liệu trong thân yêu cầu thường để tạo hoặc thay đổi;POST luôn an toàn hơn;GET gửi dữ liệu trong thân;Không khác nhau;0;medium;web;GET đặt tham số trên query string còn POST đặt trong body.
+HTTPS khác HTTP ở điểm nào?;Nhanh hơn luôn;Dùng port 80;Không có khác biệt;Mã hóa kênh truyền bằng TLS;3;medium;web;TLS bảo mật nội dung và xác thực server.
+Cookie trong HTTP dùng để làm gì?;Lưu trạng thái nhỏ phía client do server gửi;Nén hình ảnh;Định tuyến gói tin;Mã hóa file;1;medium;web;Cookie được gửi lại trong mỗi yêu cầu tới cùng miền.
+Mã trạng thái 301 nghĩa là gì?;Lỗi client;Chuyển hướng vĩnh viễn;Thành công;Lỗi server;2;medium;web;301 báo tài nguyên đã dời hẳn sang URL mới.
+WebSocket khác HTTP thông thường thế nào?;Kết nối hai chiều bền sau khi nâng cấp từ HTTP;Luôn chậm hơn;Chỉ truyền file;Không cần TCP;3;medium;web;WebSocket cho phép server đẩy dữ liệu bất cứ lúc nào.
+Trình duyệt không thể mở kết nối nào sau đây từ JavaScript?;WebSocket;HTTP fetch;Socket TCP thô tùy ý;HTTPS;0;medium;web;Vì bảo mật trình duyệt chỉ cho phép các API web chuẩn.
+Header Content-Type trong HTTP báo điều gì?;Kích thước gói tin;Kiểu dữ liệu của thân thông điệp;Địa chỉ IP;Phiên bản TLS;1;medium;web;Ví dụ application json hoặc text html.
+REST API thường ánh xạ thao tác xóa tài nguyên sang phương thức nào?;GET;POST;PUT;DELETE;2;medium;web;DELETE xóa tài nguyên theo định danh.
+CORS trong trình duyệt quy định điều gì?;Tốc độ tải trang;Chính sách cho phép web origin này đọc tài nguyên từ origin khác;Mã hóa đĩa;Định tuyến DNS;3;medium;web;Server phải trả header cho phép thì trình duyệt mới cho đọc.
+Tấn công XSS là gì?;Chèn mã script độc vào trang web chạy trong trình duyệt nạn nhân;Chèn SQL vào cơ sở dữ liệu;Đánh cắp chứng chỉ TLS;Từ chối dịch vụ;0;hard;web;Phòng chống bằng thoát ký tự đầu ra và CSP.
+CSRF khác XSS ở điểm nào?;CSRF lợi dụng trình duyệt tự gửy yêu cầu kèm phiên của nạn nhân tới site tin cậy;CSRF luôn cần chèn script;Không khác nhau;CSRF chỉ tấn công server;1;hard;web;Phòng chống bằng token chống giả mạo và SameSite cookie.
+Trình bắt tay TLS xác thực server chủ yếu bằng cách nào?;Mật khẩu chia sẻ trước;Địa chỉ IP;Tên miền;Chứng chỉ số do tổ chức tin cậy ký;2;hard;web;Client kiểm tra chuỗi chứng chỉ và tên miền khớp.
+HTTP/2 cải tiến gì so với HTTP/1.1?;Ghép kênh nhiều luồng trên một kết nối và nén header;Chỉ đổi port;Bỏ TLS;Chuyển sang UDP toàn bộ;3;hard;web;Multiplexing loại bỏ nghẽn đầu dòng ở tầng ứng dụng.
+JWT gồm mấy phần và ngăn cách thế nào?;Hai phần cách bởi gạch dưới;Ba phần header payload chữ ký cách bởi dấu chấm;Bốn phần cách bởi dấu phẩy;Một khối nhị phân;0;hard;web;Mỗi phần mã hóa base64url và chữ ký chống sửa đổi.
+Idempotent trong HTTP nghĩa là gì?;Gọi lặp lại cùng yêu cầu cho cùng kết quả trạng thái;Luôn nhanh hơn;Không cần xác thực;Chỉ áp dụng cho POST;1;hard;web;GET PUT DELETE là idempotent còn POST thì không.
+Tấn công SQL injection phòng chống hiệu quả nhất bằng cách nào?;Kiểm tra độ dài chuỗi;Che mã nguồn;Dùng prepared statement với tham số ràng buộc;Đổi tên bảng thường xuyên;2;hard;web;Tách dữ liệu khỏi câu lệnh làm chèn mã vô hiệu.

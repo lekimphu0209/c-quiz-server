@@ -90,11 +90,16 @@ int room_broadcast(outbox_t *out, int rid, int skip_user, const char *payload)
 {
     int ids[MAX_PARTICIPANTS + 1];
     int count = db_room_member_ids(rid, ids, MAX_PARTICIPANTS + 1);
+    int owner = db_room_owner_id(rid);
+    int owner_listed = 0;
     int i = 0;
 
     for (i = 0; i < count; i++) {
+        if (ids[i] == owner) owner_listed = 1;
         if (ids[i] != skip_user) outbox_push(out, ids[i], payload);
     }
+    // a proctoring owner is not among the contestants but still monitors events
+    if (owner > 0 && !owner_listed && owner != skip_user) outbox_push(out, owner, payload);
     return count < 0 ? -1 : 0;
 }
 
@@ -186,6 +191,7 @@ int handle_create_room(request_t *req)
 int handle_list_rooms(request_t *req)
 {
     const char *filter = req->argc > 2 ? req->argv[2] : "ALL";
+    const char *owner = req->argc > 3 ? req->argv[3] : "";
     const char *allowed[] = { "ALL", "WAITING", "RUNNING", "FINISHED" };
     size_t i = 0;
 
@@ -193,7 +199,7 @@ int handle_list_rooms(request_t *req)
         if (strcmp(filter, allowed[i]) == 0) break;
     }
     if (i == sizeof(allowed) / sizeof(allowed[0])) return reply_err(req, "BAD_ARGS", "filter must be ALL|WAITING|RUNNING|FINISHED");
-    if (db_room_list(reply_begin(req), filter) != DB_OK) return reply_err(req, "INTERNAL", "database error");
+    if (db_room_list(reply_begin(req), filter, owner) != DB_OK) return reply_err(req, "INTERNAL", "database error");
     return 0;
 }
 
@@ -207,7 +213,8 @@ static int check_joinable(request_t *req, const room_t *room)
     if (member != 0) return reply_err(req, member < 0 ? "INTERNAL" : "ALREADY_JOINED", "already a member");
     if (strcmp(room->status, "WAITING") != 0) return reply_err(req, "ROOM_STARTED", "room already started");
     busy = db_user_busy_room(uid);
-    if (busy != 0) return reply_err(req, busy < 0 ? "INTERNAL" : "BAD_STATE", "already in another room or exam");
+    // owning this very room must not stop the proctor from joining as a contestant
+    if (busy != 0 && busy != room->rid) return reply_err(req, busy < 0 ? "INTERNAL" : "BAD_STATE", "already in another room or exam");
     if (db_room_member_count(room->rid) >= MAX_PARTICIPANTS) return reply_err(req, "ROOM_FULL", "room is full");
     return 0;
 }
@@ -220,6 +227,28 @@ static int reply_joined(request_t *req, const room_t *room)
     sb_append_escaped(reply, room->name);
     sb_appendf(reply, "|%s|%d|%d|%s|", room->owner, room->num_q, room->duration, room->difficulty);
     if (db_room_member_names(room->rid, reply) < 0) return reply_err(req, "INTERNAL", "database error");
+    return 0;
+}
+
+int handle_room_info(request_t *req)
+{
+    room_t room;
+    strbuf_t *reply = NULL;
+    int member = 0;
+
+    if (room_load(req, &room) != 0) return -1;
+    member = db_attempt_exists(room.rid, req->sess->user_id);
+    if (member < 0) return reply_err(req, "INTERNAL", "database error");
+    // owner re-entering the lobby, proctoring admins and members may inspect;
+    // outsiders only get the coarse lobby view from LIST_ROOMS
+    if (!member && room.owner_id != req->sess->user_id && !session_is_admin(req->sess))
+        return reply_err(req, "FORBIDDEN", "not involved in this room");
+
+    reply = reply_begin(req);
+    sb_appendf(reply, "|%d|", room.rid);
+    sb_append_escaped(reply, room.name);
+    sb_appendf(reply, "|%s|%s|%d|%d|%s|%lld|", room.owner, room.status, room.num_q, room.duration, room.difficulty, room.start_ts);
+    if (db_room_member_names(room.rid, reply) < 0) return reply_err(req, "INTERNAL", "database error");
     return 0;
 }
 
@@ -246,7 +275,8 @@ int handle_leave_room(request_t *req)
     if (room_load(req, &room) != 0) return -1;
     member = db_attempt_exists(room.rid, req->sess->user_id);
     if (member < 0) return reply_err(req, "INTERNAL", "database error");
-    if (!member) return reply_err(req, "BAD_STATE", "not a member of this room");
+    // a proctoring owner is no member but may still cancel their waiting room
+    if (!member && room.owner_id != req->sess->user_id) return reply_err(req, "BAD_STATE", "not a member of this room");
     if (strcmp(room.status, "WAITING") != 0) return reply_err(req, "BAD_STATE", "room already started");
     if (leave_waiting(req->out, &room, req->sess->user_id, req->sess->username) != 0) return reply_err(req, "INTERNAL", "database error");
     return reply_ok(req, "LEFT");

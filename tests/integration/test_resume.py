@@ -8,6 +8,9 @@ class ResumeTest(QuizTestCase):
         host = self.user("rh")
         member = self.user("rm")
         rid = self.create_room(host)
+        # host joins their own room so the room keeps two live contestants:
+        # one member's submit alone must not finish the room in these scenarios
+        host.call("JOIN|%s|%d" % (host.token, rid))
         member.call("JOIN|%s|%d" % (member.token, rid))
         host.call("START_ROOM|%s|%d" % (host.token, rid))
         member.wait_event("EVT|EXAM|%d|" % rid)
@@ -67,6 +70,9 @@ class ResumeTest(QuizTestCase):
         self.assertErr(member.call("RESUME|%s|%d" % (member.token, rid)), "ALREADY_SUBMITTED")
         waiting_host = self.user("rw")
         waiting = self.create_room(waiting_host)
+        # a proctor-only owner is not a member; join first so the WAITING-state
+        # check itself is what rejects the resume attempt
+        waiting_host.call("JOIN|%s|%d" % (waiting_host.token, waiting))
         self.assertErr(waiting_host.call("RESUME|%s|%d" % (waiting_host.token, waiting)), "BAD_STATE")
 
     def test_practice_resume_after_disconnect(self):

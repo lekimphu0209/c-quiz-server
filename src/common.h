@@ -18,6 +18,7 @@
 #define FRAME_ERROR -1
 #define FRAME_TOO_LONG -2
 #define FRAME_EMPTY -3
+#define FRAME_TIMEOUT -4
 
 typedef struct {
     char   *data;

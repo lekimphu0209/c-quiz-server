@@ -1,4 +1,5 @@
 import time
+from collections import deque
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QWidget,
@@ -35,7 +36,7 @@ class HistoryScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
 
         self._init_ui()
 
@@ -54,7 +55,7 @@ class HistoryScreen(QWidget):
         lbl_title = QLabel("LỊCH SỬ & THỐNG KÊ KẾT QUẢ")
         lbl_title.setProperty("heading", "true")
 
-        self.btn_refresh = QPushButton("🔄 Làm mới")
+        self.btn_refresh = QPushButton("Làm mới")
         self.btn_refresh.setProperty("secondary", "true")
         self.btn_refresh.setFixedWidth(110)
         self.btn_refresh.clicked.connect(self.reload_data)
@@ -74,8 +75,8 @@ class HistoryScreen(QWidget):
         self._init_history_tab()
         self._init_stats_tab()
 
-        self.tabs.addTab(self.tab_history, "📜 Lịch sử làm bài")
-        self.tabs.addTab(self.tab_stats, "📊 Biểu đồ thống kê")
+        self.tabs.addTab(self.tab_history, "Lịch sử làm bài")
+        self.tabs.addTab(self.tab_stats, "Biểu đồ thống kê")
         layout.addWidget(self.tabs)
 
     def _init_history_tab(self):
@@ -120,7 +121,7 @@ class HistoryScreen(QWidget):
 
         # Charts / Progress section
         if HAS_MATPLOTLIB:
-            self.fig = Figure(figsize=(7, 4), facecolor="#1e293b")
+            self.fig = Figure(figsize=(7, 4), facecolor="#ffffff")
             self.canvas = FigureCanvas(self.fig)
             layout.addWidget(self.canvas, stretch=1)
         else:
@@ -140,7 +141,7 @@ class HistoryScreen(QWidget):
         l.setContentsMargins(16, 12, 16, 12)
         l.setSpacing(4)
         t = QLabel(title)
-        t.setStyleSheet("font-size: 11px; font-weight: 700; color: #94a3b8;")
+        t.setStyleSheet("font-size: 11px; font-weight: 700; color: #64748b;")
         v = QLabel(value)
         v.setStyleSheet(f"font-size: 22px; font-weight: 900; color: {color};")
         l.addWidget(t)
@@ -152,7 +153,7 @@ class HistoryScreen(QWidget):
         self.reload_data()
 
     def on_leave(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def reload_data(self):
         self.fetch_history()
@@ -164,19 +165,18 @@ class HistoryScreen(QWidget):
     def fetch_history(self):
         mode_idx = self.cmb_mode.currentIndex()
         mode_val = "all" if mode_idx == 0 else ("room" if mode_idx == 1 else "practice")
-        self.pending_cmd = "HISTORY"
+        self.pending_cmds.append("HISTORY")
         self.net.send(build_cmd("HISTORY", self.app_state.token, mode_val))
 
     def fetch_stats(self):
-        self.pending_cmd = "STATS"
+        self.pending_cmds.append("STATS")
         self.net.send(build_cmd("STATS", self.app_state.token))
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             _, friendly_msg = parse_err(payload)
@@ -243,13 +243,13 @@ class HistoryScreen(QWidget):
                 dlg.exec_()
 
     def view_detail(self, att_id: str):
-        self.pending_cmd = "HISTORY_DETAIL"
+        self.pending_cmds.append("HISTORY_DETAIL")
         self.net.send(build_cmd("HISTORY_DETAIL", self.app_state.token, att_id))
 
     def _render_matplotlib(self, easy_c, easy_tot, med_c, med_tot, hard_c, hard_tot):
         self.fig.clear()
         ax = self.fig.add_subplot(111)
-        ax.set_facecolor("#1e293b")
+        ax.set_facecolor("#ffffff")
 
         categories = ["Dễ", "Trung bình", "Khó"]
         rates = [
@@ -261,15 +261,15 @@ class HistoryScreen(QWidget):
 
         bars = ax.bar(categories, rates, color=colors, width=0.45)
         ax.set_ylim(0, 100)
-        ax.set_ylabel("Tỷ lệ đúng (%)", color="#94a3b8", fontsize=11)
-        ax.set_title("Tỷ lệ trả lời đúng theo mức độ khó", color="#f8fafc", fontsize=13, fontweight="bold", pad=12)
-        ax.tick_params(colors="#cbd5e1")
+        ax.set_ylabel("Tỷ lệ đúng (%)", color="#64748b", fontsize=11)
+        ax.set_title("Tỷ lệ trả lời đúng theo mức độ khó", color="#0f172a", fontsize=13, fontweight="bold", pad=12)
+        ax.tick_params(colors="#475569")
         for spine in ax.spines.values():
-            spine.set_color("#475569")
+            spine.set_color("#cbd5e1")
 
         for bar in bars:
             yval = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width()/2.0, yval + 2, f"{yval:.1f}%", ha='center', va='bottom', color='#ffffff', fontweight='bold', fontsize=10)
+            ax.text(bar.get_x() + bar.get_width()/2.0, yval + 2, f"{yval:.1f}%", ha='center', va='bottom', color='#0f172a', fontweight='bold', fontsize=10)
 
         self.fig.tight_layout()
         self.canvas.draw()
@@ -282,7 +282,7 @@ class HistoryScreen(QWidget):
                 item.widget().deleteLater()
 
         lbl_hdr = QLabel("TỶ LỆ ĐÚNG THEO ĐỘ KHÓ")
-        lbl_hdr.setStyleSheet("font-size: 13px; font-weight: 700; color: #f1f5f9; margin-top: 8px;")
+        lbl_hdr.setStyleSheet("font-size: 13px; font-weight: 700; color: #1e293b; margin-top: 8px;")
         self.vbox_bars.addWidget(lbl_hdr)
 
         diffs = [
@@ -295,18 +295,18 @@ class HistoryScreen(QWidget):
             row = QHBoxLayout()
             lbl = QLabel(f"{name} ({c}/{tot}):")
             lbl.setFixedWidth(130)
-            lbl.setStyleSheet("color: #cbd5e1; font-weight: 600;")
+            lbl.setStyleSheet("color: #475569; font-weight: 600;")
 
             bar = QProgressBar()
             bar.setRange(0, 100)
             bar.setValue(pct)
             bar.setStyleSheet(f"""
                 QProgressBar {{
-                    border: 1px solid #334155;
+                    border: 1px solid #e2e8f0;
                     border-radius: 6px;
                     text-align: center;
-                    background-color: #0f172a;
-                    color: white;
+                    background-color: #f1f5f9;
+                    color: #0f172a;
                     font-weight: bold;
                     height: 22px;
                 }}

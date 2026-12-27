@@ -1,5 +1,6 @@
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -11,7 +12,8 @@
 #include "seed.h"
 
 #define ADMIN_USERNAME "admin"
-#define ADMIN_PASSWORD "admin123"
+// fallback only for local dev; production must set ADMIN_PASSWORD env
+#define ADMIN_PASSWORD_FALLBACK "admin123"
 
 static sqlite3 *g_db = NULL;
 
@@ -197,7 +199,14 @@ static int seed_admin(void)
 
     if (db_query_int("SELECT COUNT(*) FROM users WHERE role = 'admin'", 0, "") > 0) return DB_OK;
     if (random_hex(salt, SALT_HEX_LEN) != 0) return DB_ERROR;
-    hash_password(salt, ADMIN_PASSWORD, hash);
+    {
+        const char *password = getenv("ADMIN_PASSWORD");
+        if (!password || !*password) {
+            password = ADMIN_PASSWORD_FALLBACK;
+            log_msg(LOG_WARN, "ADMIN_PASSWORD not set, using built-in dev default — set it before production");
+        }
+        hash_password(salt, password, hash);
+    }
     rc = db_user_create(ADMIN_USERNAME, hash, salt, "admin");
     if (rc == DB_OK) log_msg(LOG_INFO, "seeded default admin user=%s pass=***", ADMIN_USERNAME);
     return rc == DB_EXISTS ? DB_OK : rc;
@@ -270,9 +279,14 @@ int db_question_delete(int qid)
     return db_execute("DELETE FROM questions WHERE qid = ?", "i", qid);
 }
 
+int db_question_update(int qid, const question_t *q)
+{
+    return db_execute("UPDATE questions SET content = ?, opt_a = ?, opt_b = ?, opt_c = ?, opt_d = ?, correct_opt = ?, difficulty = ?, topic = ?, explanation = ? WHERE qid = ?", "sssssisssi", q->content, q->opts[0], q->opts[1], q->opts[2], q->opts[3], q->correct, q->difficulty, q->topic, q->explanation ? q->explanation : "", qid);
+}
+
 int db_question_list(strbuf_t *sb)
 {
-    sqlite3_stmt *stmt = db_prepare("SELECT qid, content, correct_opt, difficulty, topic FROM questions ORDER BY qid", "");
+    sqlite3_stmt *stmt = db_prepare("SELECT qid, content, correct_opt, difficulty, topic, opt_a, opt_b, opt_c, opt_d, explanation FROM questions ORDER BY qid", "");
 
     if (!stmt) return DB_ERROR;
     while (sqlite3_step(stmt) == SQLITE_ROW) {
@@ -280,6 +294,10 @@ int db_question_list(strbuf_t *sb)
         sb_append_escaped(sb, (const char *)sqlite3_column_text(stmt, 1));
         sb_appendf(sb, ":%d:%s:", sqlite3_column_int(stmt, 2), (const char *)sqlite3_column_text(stmt, 3));
         sb_append_escaped(sb, (const char *)sqlite3_column_text(stmt, 4));
+        for (int i = 5; i <= 9; i++) {
+            sb_append(sb, ":");
+            sb_append_escaped(sb, (const char *)sqlite3_column_text(stmt, i));
+        }
     }
     sqlite3_finalize(stmt);
     return sb->failed ? DB_ERROR : DB_OK;
@@ -293,4 +311,18 @@ int db_question_count(const char *difficulty, const char *topic)
 int db_topic_exists(const char *topic)
 {
     return db_query_int("SELECT EXISTS (SELECT 1 FROM questions WHERE topic = ?)", 0, "s", topic);
+}
+
+int db_topic_list(strbuf_t *sb)
+{
+    sqlite3_stmt *stmt = db_prepare("SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY topic", "");
+
+    if (!stmt) return DB_ERROR;
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        sb_append(sb, "|");
+        sb_append_escaped(sb, (const char *)sqlite3_column_text(stmt, 0));
+        sb_appendf(sb, ":%d", sqlite3_column_int(stmt, 1));
+    }
+    sqlite3_finalize(stmt);
+    return sb->failed ? DB_ERROR : DB_OK;
 }

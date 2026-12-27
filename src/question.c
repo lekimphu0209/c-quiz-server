@@ -80,6 +80,14 @@ int handle_list_questions(request_t *req)
     return 0;
 }
 
+int handle_topics(request_t *req)
+{
+    strbuf_t *reply = reply_begin(req);
+
+    if (db_topic_list(reply) != DB_OK) return reply_err(req, "INTERNAL", "database error");
+    return 0;
+}
+
 int handle_add_question(request_t *req)
 {
     question_t question;
@@ -101,6 +109,33 @@ int handle_add_question(request_t *req)
     log_msg(LOG_INFO, "fd=%d admin=%s added qid=%lld", req->sess->fd, req->sess->username, qid);
     sb_appendf(reply_begin(req), "|%lld", qid);
     return 0;
+}
+
+int handle_edit_question(request_t *req)
+{
+    question_t question;
+    const char *problem = NULL;
+    int qid = 0;
+    int changed = 0;
+
+    if (parse_int(req->argv[2], &qid) != 0 || qid <= 0) return reply_err(req, "BAD_ARGS", "qid must be a positive integer");
+
+    memset(&question, 0, sizeof(question));
+    question.content = req->argv[3];
+    memcpy(question.opts, &req->argv[4], sizeof(question.opts));
+    question.difficulty = req->argv[9];
+    question.topic = req->argv[10];
+    question.explanation = req->argc > 11 ? req->argv[11] : "";
+    if (parse_int(req->argv[8], &question.correct) != 0) return reply_err(req, "BAD_ARGS", "correct must be 0-3");
+    problem = question_validate(&question);
+    if (problem) return reply_err(req, "BAD_ARGS", problem);
+
+    changed = db_question_update(qid, &question);
+    if (changed < 0) return reply_err(req, "INTERNAL", "database error");
+    if (changed == 0) return reply_err(req, "NOTFOUND", "question not found");
+
+    log_msg(LOG_INFO, "fd=%d admin=%s edited qid=%d", req->sess->fd, req->sess->username, qid);
+    return reply_ok(req, NULL);
 }
 
 int handle_del_question(request_t *req)

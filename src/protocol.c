@@ -28,11 +28,14 @@ static const command_t COMMANDS[] = {
     { "LOGIN", 3, 3, 0, 0, handle_login },
     { "LOGOUT", 2, 2, 1, 0, handle_logout },
     { "LIST_QUESTIONS", 2, 2, 1, 1, handle_list_questions },
+    { "TOPICS", 2, 2, 1, 0, handle_topics },
     { "ADD_QUESTION", 10, 11, 1, 1, handle_add_question },
+    { "EDIT_QUESTION", 11, 12, 1, 1, handle_edit_question },
     { "DEL_QUESTION", 3, 3, 1, 1, handle_del_question },
     { "IMPORT_CSV", 3, 3, 1, 1, handle_import_csv },
     { "CREATE_ROOM", 7, 7, 1, 0, handle_create_room },
-    { "LIST_ROOMS", 2, 3, 1, 0, handle_list_rooms },
+    { "LIST_ROOMS", 2, 4, 1, 0, handle_list_rooms },
+    { "ROOM_INFO", 3, 3, 1, 0, handle_room_info },
     { "JOIN", 3, 3, 1, 0, handle_join },
     { "LEAVE_ROOM", 3, 3, 1, 0, handle_leave_room },
     { "START_ROOM", 3, 3, 1, 0, handle_start_room },
@@ -44,7 +47,7 @@ static const command_t COMMANDS[] = {
     { "PRACTICE", 6, 6, 1, 0, handle_practice },
     { "PRACTICE_SUBMIT", 3, 3, 1, 0, handle_submit },
     { "RESUME", 3, 3, 1, 0, handle_resume },
-    { "HISTORY", 2, 3, 1, 0, handle_history },
+    { "HISTORY", 2, 4, 1, 0, handle_history },
     { "HISTORY_DETAIL", 3, 3, 1, 0, handle_history_detail },
     { "STATS", 2, 3, 1, 0, handle_stats },
 };
@@ -136,11 +139,25 @@ static const command_t *find_command(const char *name)
     return NULL;
 }
 
+// commands that only an examinee may use: admin accounts manage the system but never sit exams
+static int examinee_only(const char *name)
+{
+    // CREATE_ROOM is allowed: admins proctor exams for others but never join as contestants
+    static const char *const NAMES[] = { "JOIN", "PRACTICE", "RESUME", "ANSWER", "SUBMIT", "PRACTICE_SUBMIT" };
+    size_t i = 0;
+
+    for (i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
+        if (strcmp(name, NAMES[i]) == 0) return 1;
+    }
+    return 0;
+}
+
 static int check_access(request_t *req, const command_t *cmd)
 {
     if (!cmd) return reply_err(req, "UNKNOWN_CMD", "unknown command");
-    if (cmd->need_auth && (req->argc < 2 || !session_is_authenticated(req->sess, req->argv[1]))) return reply_err(req, "NOT_AUTHENTICATED", "invalid or expired token");
+    if (cmd->need_auth && (req->argc < 2 || (!session_is_authenticated(req->sess, req->argv[1]) && !session_attach(req->sess, req->argv[1])))) return reply_err(req, "NOT_AUTHENTICATED", "invalid or expired token");
     if (cmd->admin_only && !session_is_admin(req->sess)) return reply_err(req, "FORBIDDEN", "admin only");
+    if (cmd->need_auth && session_is_admin(req->sess) && examinee_only(cmd->name)) return reply_err(req, "FORBIDDEN", "admin accounts manage the system and cannot take exams");
     if (req->argc < cmd->min_args || req->argc > cmd->max_args) return reply_err(req, "BAD_ARGS", "wrong field count");
     return 0;
 }

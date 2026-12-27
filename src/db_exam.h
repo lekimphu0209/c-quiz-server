@@ -11,6 +11,7 @@ typedef struct {
 } attempt_t;
 
 typedef struct {
+    int       att_id;
     int       user_id;
     char      username[USERNAME_MAX + 1];
     int       score;
@@ -26,7 +27,7 @@ int db_attempt_get(int rid, int user_id, attempt_t *out);
 int db_answer_save(int att_id, int qidx, int opt);
 int db_attempt_submit(int att_id, long long submit_ts);
 int db_room_pending(int rid);
-int db_room_finish(int rid);
+int db_room_finish(int rid, long long now);
 int db_room_results(int rid, result_row_t *rows, int max_rows);
 
 int db_answer_mask(int att_id, char *mask, int num_q);

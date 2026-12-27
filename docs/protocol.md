@@ -46,9 +46,15 @@ qid:content:optA:optB:optC:optD:difficulty
 | **guest** (chưa login) | PING, REGISTER, LOGIN |
 | **user** | tất cả lệnh user \+ host |
 | **host** (owner của phòng cụ thể) | START\_ROOM, END\_ROOM trên phòng mình tạo |
-| **admin** | toàn bộ \+ LIST\_QUESTIONS, ADD\_QUESTION, DEL\_QUESTION, IMPORT\_CSV, \`STATS |
+| **admin** | quản lý + giám thị: LIST\_QUESTIONS, ADD\_QUESTION, EDIT\_QUESTION, DEL\_QUESTION, IMPORT\_CSV, STATS/HISTORY\|ALL, LIST\_ROOMS, ROOM\_RESULT, HISTORY\_DETAIL (mọi bài), và **tạo phòng cho thí sinh**: CREATE\_ROOM, ROOM\_INFO, START\_ROOM/END\_ROOM trên phòng mình tạo — **không bao giờ làm bài**: JOIN, PRACTICE, RESUME, ANSWER, SUBMIT, PRACTICE\_SUBMIT đều trả FORBIDDEN, kể cả trên phòng do chính admin tạo (admin là người giám sát, không phải thí sinh) |
 
 Mọi lệnh sau login đều mang token ở **field 1** (trừ REGISTER/LOGIN/PING).
+
+**Token là bearer credential** (tương tự session cookie của web): một kết nối mới gửi lệnh kèm token hợp lệ sẽ được **re-attach** vào danh tính cũ — nhờ đó client web sau khi refresh trang (socket cũ chết) khôi phục được phiên mà không cần nhập lại mật khẩu. Ràng buộc giữ nguyên:
+
+* **Single-session**: re-attach sẽ đá (đóng) kết nối cũ của cùng user nếu còn tồn tại — tại một thời điểm chỉ có tối đa một kết nối hoạt động cho mỗi tài khoản.
+* **Thu hồi**: LOGOUT hoặc một lần LOGIN mới vô hiệu token cũ; token không còn trong registry → ERR|NOT\_AUTHENTICATED.
+* Kết nối đã xác thực phải dùng đúng token của chính nó (không đổi danh tính giữa chừng).
 
 ---
 
@@ -88,11 +94,11 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 
 #### RESUME — ✚
 
-* **Request**: RESUME|token|room\_id  
+* **Request**: RESUME|token|room\_id — `room_id = 0` nghĩa là *tự tìm* phòng đang RUNNING còn attempt IN\_PROGRESS của user (client web dùng sau refresh, khi không còn biết rid).  
 * **OK**: OK|RESUME|rid|n|giây\_còn|ans\_mask|qrec|qrec|...  
   * giây\_còn \= duration \- (now \- start\_time), tính phía server.  
   * ans\_mask \= n ký tự 0/1 theo thứ tự câu (đã trả lời).  
-* **ERR**: NOT\_AUTHENTICATED · NO\_ROOM · BAD\_STATE (phòng FINISHED → EXAM\_ENDED)
+* **ERR**: NOT\_AUTHENTICATED · NO\_RESUMABLE (rid=0 mà không có bài dở) · NO\_ROOM · BAD\_STATE (phòng FINISHED → EXAM\_ENDED)
 
 ### 4B. Luyện tập
 
@@ -117,7 +123,8 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 
 #### LIST\_ROOMS — ✏ (đổi format item \+ thêm filter)
 
-* **Request**: LIST\_ROOMS|token\[|filter\] — filter ∈ ALL|WAITING|RUNNING|FINISHED (mặc định ALL).  
+* **Request**: LIST\_ROOMS|token\[|filter\]\[|owner\] — filter ∈ ALL|WAITING|RUNNING|FINISHED (mặc định ALL); tham số thứ 4 `owner` (tùy chọn) chỉ trả phòng do đúng username đó tạo — client truyền username của chính mình để lấy "phòng do tôi tạo".  
+* **Sắp xếp**: phòng đang hoạt động lên đầu (WAITING → RUNNING → FINISHED), trong mỗi trạng thái rid giảm dần (mới nhất trước).  
 * **OK**: OK|room|room|... với room \= rid:name:owner:status:n:sec:member\_count  
   * Không có phòng → OK (trần).  
   * Không trả phòng is\_practice.  
@@ -127,7 +134,7 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 
 * **Request**: CREATE\_ROOM|token|name|n|sec|difficulty|topic  
   * difficulty: mixed hoặc easy:a,medium:b,hard:c với a+b+c \== n.  
-* **OK**: OK|rid — creator tự vào phòng, trạng thái WAITING, role host.  
+* **OK**: OK|rid — phòng ở trạng thái WAITING, creator là host (giám thị) nhưng **không tự động thành thí sinh**: muốn thi cùng phải JOIN như user thường (admin không được JOIN).  
 * **ERR**: BAD\_ARGS (n ∉ \[1,100\], sec ∉ \[60,14400\], a+b+c ≠ n, tên rỗng/\>50 ký tự) · BAD\_STATE (đang ở phòng khác) · NOT\_ENOUGH\_QUESTIONS  
 * *(hiện tại: CREATE\_ROOM|token|num\_q|duration — thêm name/difficulty/topic).*
 
@@ -138,6 +145,14 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 * **EVT phát**: EVT|MEMBER\_JOINED|rid|username → tất cả member khác trong phòng.  
 * **ERR**: NO\_ROOM · ROOM\_STARTED (status ≠ WAITING) · ALREADY\_JOINED · BAD\_STATE (đang ở phòng khác) · ROOM\_FULL (\> MAX\_PARTICIPANTS)  
 * *(hiện tại OK|tham gia phong thanh cong — thiếu metadata, chưa broadcast EVT).*
+
+#### ROOM\_INFO — ✚ (đã triển khai)
+
+* **Request**: ROOM\_INFO|token|rid
+* **Quyền**: owner của phòng, member đã join, hoặc admin (vai trò giám sát) — user ngoài cuộc nhận FORBIDDEN.
+* **OK**: OK|rid|name|owner|status|n|sec|difficulty|start\_ts|mem1,mem2,... — start\_ts = unix timestamp lúc bắt đầu (0 nếu chưa start), cho phép giám thị khôi phục đồng hồ đếm ngược.
+* **Dùng**: chủ phòng vào lại phòng chờ / màn hình giám thị sau khi rời trang hoặc refresh — không qua JOIN vì owner giám thị không phải thí sinh (admin bị cấm JOIN hoàn toàn).
+* **ERR**: NO\_ROOM · FORBIDDEN (không liên quan tới phòng)
 
 #### LEAVE\_ROOM — ✚
 
@@ -153,7 +168,7 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 
 * **Request**: START\_ROOM|token|rid  
 * **Quyền**: chỉ owner.  
-* **Điều kiện**: room WAITING; ≥ 2 member (kể cả host); ngân hàng đủ câu.  
+* **Điều kiện**: room WAITING; ≥ 1 thí sinh đã join (owner có thể chỉ giám thị, không bắt buộc làm bài); ngân hàng đủ câu.  
 * **OK**: OK|STARTED|rid|n|sec|qrec|... (trả cho host).  
 * **EVT phát**: EVT|EXAM|rid|n|sec|qrec|... → mọi member khác.  
 * **ERR**: FORBIDDEN · NO\_ROOM · BAD\_STATE (đã RUNNING / \< 2 member) · NOT\_ENOUGH\_QUESTIONS  
@@ -178,7 +193,7 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 
 * **Request**: ROOM\_RESULT|token|rid  
 * **Điều kiện**: room FINISHED.  
-* **OK**: OK|n|entry|entry|... với entry \= rank:username:score:submit\_ts  
+* **OK**: OK|n|entry|entry|... với entry \= rank:username:score:submit\_ts:att\_id — field thứ 5 `att\_id` cho phép chủ phòng xem chi tiết bài làm qua HISTORY\_DETAIL (client cũ chỉ đọc 4 field đầu vẫn tương thích).  
   * Sắp xếp: score giảm dần → submit\_ts tăng dần (nộp sớm thắng).  
   * submit\_ts: unix timestamp, hoặc 0 nếu auto-submit do hết giờ.  
 * **ERR**: NO\_ROOM · ROOM\_NOT\_FINISHED
@@ -205,23 +220,24 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 
 #### HISTORY — ✚
 
-* **Request**: HISTORY|token\[|filter\] — filter ∈ all|room|practice (mặc định all).  
+* **Request**: HISTORY|token\[|filter\]\[|ALL\] — filter ∈ all|room|practice (mặc định all); tham số thứ 4 `ALL` = lịch sử của **mọi thí sinh** (**admin only**, giống STATS|ALL).  
 * **OK**: OK|att|att|... với att \= att\_id:unix\_ts:mode:room\_name:score:n, mới nhất trước.  
   * mode ∈ room|practice.  
-* **ERR**: NOT\_AUTHENTICATED
+  * Ở chế độ ALL, mỗi att có thêm field thứ 7: username của thí sinh, field thứ 8: rid của phòng (att\_id:ts:mode:name:score:n:username:rid) — client dùng rid để nhóm theo đúng phòng (tên phòng có thể trùng nhau).  
+* **ERR**: NOT\_AUTHENTICATED · FORBIDDEN (ALL mà không phải admin) · BAD\_ARGS
 
 #### HISTORY\_DETAIL — ✚
 
 * **Request**: HISTORY\_DETAIL|token|att\_id  
 * **OK**: OK|detail|detail|... với detail \= qidx:chosen\_opt:correct\_opt:explanation  
   * chosen\_opt \= \-1 nếu bỏ trống. Cho phép hiển thị đáp án đúng \+ giải thích (bài đã kết thúc).  
-* **ERR**: NOTFOUND · FORBIDDEN (att của người khác)
+* **ERR**: NOTFOUND · FORBIDDEN (att của người khác — **admin được xem mọi att**; **chủ phòng/giám thị được xem att của thí sinh trong phòng do mình tạo**)
 
 #### STATS — ✚
 
 * **Request**: STATS|token → thống kê của chính mình; STATS|token|ALL → toàn hệ thống (**admin only**).  
 * **OK cá nhân**: OK|attempts|avg\_score\_x100|easy\_correct|easy\_total|medium\_correct|medium\_total|hard\_correct|hard\_total|topic:correct/total,topic:correct/total,...  
-  * avg\_score\_x100: điểm TB × 100 (tránh số thực).  
+  * avg\_score\_x100: **trung bình phần trăm mỗi bài làm** × 100 (tránh số thực) — với mỗi attempt lấy score/num\_q×100 rồi trung bình các attempt, KHÔNG phải trung bình số câu đúng thô.  
 * **OK ALL**: OK|total\_attempts|avg\_score\_x100|easy\_correct|easy\_total|... (cùng format).  
 * **ERR**: FORBIDDEN (ALL với non-admin) · BAD\_ARGS
 
@@ -230,8 +246,14 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 #### LIST\_QUESTIONS — ✚ (admin)
 
 * **Request**: LIST\_QUESTIONS|token  
-* **OK**: OK|qrow|qrow|... với qrow \= qid:content:correct\_opt:difficulty:topic  
+* **OK**: OK|qrow|qrow|... với qrow \= qid:content:correct\_opt:difficulty:topic:optA:optB:optC:optD:explanation (opts + explanation escape %7C/%0A/%3A theo quy ước chung — đủ dữ liệu để form sửa điền sẵn)  
 * **ERR**: FORBIDDEN
+
+#### TOPICS — ✚ (mọi user đã đăng nhập)
+
+* **Request**: TOPICS|token  
+* **OK**: OK|topic:count|topic:count|... — danh sách chủ đề distinct trong ngân hàng câu hỏi kèm số câu, sắp xếp theo tên; topic escape theo quy ước chung. Client dùng để đổ động dropdown chọn chủ đề (luyện tập/tạo phòng) thay vì hardcode — chủ đề mới admin thêm xuất hiện ngay.  
+* **ERR**: NOT\_AUTHENTICATED
 
 #### ADD\_QUESTION — ✚ (admin)
 
@@ -239,6 +261,13 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
   * correct ∈ 0..3; mọi field text escape %7C/%0A; explanation có thể rỗng.  
 * **OK**: OK|qid — append questions.csv.  
 * **ERR**: FORBIDDEN · BAD\_ARGS (field rỗng, correct ∉ \[0,3\], difficulty sai)
+
+#### EDIT\_QUESTION — ✚ (admin)
+
+* **Request**: EDIT\_QUESTION|token|qid|content|optA|optB|optC|optD|correct|difficulty|topic[|explanation]  
+  * qid: id câu cần sửa (số nguyên dương); validate giống ADD\_QUESTION; explanation có thể rỗng/vắng (xóa giải thích cũ).  
+* **OK**: OK — cập nhật trong SQLite. Câu đã snapshot trong đề cũ (room\_questions) không đổi — chỉ ảnh hưởng đề tạo sau.  
+* **ERR**: FORBIDDEN · NOTFOUND (qid không tồn tại) · BAD\_ARGS (validate giống ADD\_QUESTION hoặc qid không hợp lệ)
 
 #### DEL\_QUESTION — ✚ (admin)
 
@@ -251,6 +280,27 @@ Cột **TT** (trạng thái): ✔ đã có trong server.c · ✏ có nhưng **đ
 * **Request**: IMPORT\_CSV|token|path — path là đường dẫn file **trên máy server** (WSL2), format mỗi dòng: content;optA;optB;optC;optD;correct;difficulty;topic;explanation.  
 * **OK**: OK|count — số dòng import thành công; dòng lỗi bỏ qua và log.  
 * **ERR**: FORBIDDEN · NOTFOUND (file không tồn tại) · BAD\_ARGS (file sai format toàn bộ)
+
+### 4G. Cam kết cách ly snapshot (sửa/xóa câu hỏi không ảnh hưởng thi cử)
+
+**Guarantee**: mọi đề thi là một **snapshot bất biến** của ngân hàng câu hỏi tại thời điểm phát đề. EDIT\_QUESTION/DEL\_QUESTION chỉ thay đổi bảng `questions` (ngân hàng), không bao giờ thay đổi đề đã phát.
+
+* **Thời điểm chụp snapshot** — copy đầy đủ content, 4 đáp án, correct\_opt, difficulty, topic, explanation vào bảng `room_questions` trong cùng transaction với việc phát đề:
+  * phòng thi (CREATE\_ROOM): snapshot khi **START\_ROOM** — phòng WAITING chưa có đề, nên sửa câu hỏi trước khi bắt đầu sẽ được đề mới phản ánh;
+  * luyện tập (PRACTICE): snapshot ngay khi tạo bài.
+* **Mọi đường đọc/chấm đều đi qua snapshot** (`room_questions`), tuyệt đối không join về bảng `questions`:
+  * chấm điểm SUBMIT và auto-submit (hết giờ/END\_ROOM) so `correct_opt` trong snapshot;
+  * phát đề STARTED/EVT|EXAM, GET\_QUESTIONS, RESUME đọc nội dung từ snapshot;
+  * HISTORY\_DETAIL trả correct\_opt + explanation theo snapshot — xem lại bài cũ luôn đúng ngữ cảnh thời điểm thi;
+  * thống kê độ khó/chủ đề (STATS) gom theo difficulty/topic tại thời điểm thi.
+
+| Hành động admin | Phòng WAITING (chưa start) | Phòng RUNNING / bài đang làm | Bài đã chấm / lịch sử |
+| :---- | :---- | :---- | :---- |
+| EDIT\_QUESTION | đề sẽ dùng **bản mới** khi start | **không đổi** — đề, đáp án đúng, chấm điểm giữ bản gốc | **không đổi** — correct\_opt, explanation, điểm số nguyên vẹn |
+| DEL\_QUESTION | có thể thiếu câu → START trả NOT\_ENOUGH\_QUESTIONS | **không ảnh hưởng** — snapshot không FK về ngân hàng | **không ảnh hưởng** — xem lại vẫn đầy đủ |
+
+* **Hệ quả cố ý (by design)**: không có cơ chế chấm lại (regrade) bài đã nộp khi phát hiện đáp án ngân hàng sai — nếu cần xử lý, thao tác trực tiếp trên dữ liệu ngoài protocol. Đây là trade-off chuẩn của hệ thống thi snapshot-isolated.
+* Kiểm chứng tự động: `tests/integration/test_snapshot.py` (6 ca: sửa giữa kỳ thi giữ nguyên chấm điểm/đề/RESUME, sửa sau chấm giữ nguyên HISTORY\_DETAIL, xóa câu không mất lịch sử, sửa trước start dùng bản mới, đề tạo sau edit dùng bản mới).
 
 ---
 

@@ -1,0 +1,10 @@
+username;password;role;ghi_chu
+admin;admin123;admin;tài khoản admin seed sẵn của server
+student01;123456;user;host phòng "Kiểm tra giữa kỳ LTM" (đã thi)
+student02;123456;user;có 1 practice + 1 room
+student03;123456;user;có 1 practice + 1 room
+student04;123456;user;có 1 practice + 1 room
+student05;123456;user;có 1 practice + 1 room
+student06;123456;user;host phòng RUNNING - login sẽ hiện RESUME
+student07;123456;user;member phòng RUNNING - login sẽ hiện RESUME
+student08;123456;user;chưa thi - demo người chơi mới

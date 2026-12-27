@@ -6,7 +6,7 @@
 #include "db_room.h"
 #include "protocol.h"
 
-#define MAX_PARTICIPANTS 20
+#define MAX_PARTICIPANTS 50
 
 #define ROOM_NAME_CHARS 50
 #define ROOM_N_MIN 1
@@ -31,6 +31,7 @@ void room_on_signout(outbox_t *out, int user_id, const char *username);
 
 int handle_create_room(request_t *req);
 int handle_list_rooms(request_t *req);
+int handle_room_info(request_t *req);
 int handle_join(request_t *req);
 int handle_leave_room(request_t *req);
 

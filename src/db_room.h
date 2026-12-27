@@ -35,13 +35,14 @@ typedef struct {
 
 long long db_room_insert(const room_spec_t *spec);
 int db_room_get(int rid, room_t *out);
-int db_room_list(strbuf_t *sb, const char *status);
+int db_room_list(strbuf_t *sb, const char *status, const char *owner);
 int db_room_delete(int rid);
 int db_room_reset_waiting(void);
 
 int db_room_member_ids(int rid, int *ids, int max_ids);
 int db_room_member_names(int rid, strbuf_t *sb);
 int db_room_member_count(int rid);
+int db_room_owner_id(int rid);
 
 int db_user_busy_room(int user_id);
 int db_attempt_add(int rid, int user_id);

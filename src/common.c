@@ -53,6 +53,7 @@ int read_n_bytes(int sockfd, void *buf, size_t len)
 
         if (got < 0 && errno == EINTR) continue;
         if (got == 0) return FRAME_CLOSED;
+        if (got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return FRAME_TIMEOUT;
         if (got < 0) return FRAME_ERROR;
         cursor += got;
         left -= (size_t)got;

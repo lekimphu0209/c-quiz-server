@@ -12,7 +12,11 @@ class ExamTest(QuizTestCase):
         host = self.user("eh")
         member = self.user("em")
         rid = self.create_room(host, n=n, sec=sec, cfg=cfg)
-        self.assertTrue(member.call("JOIN|%s|%d" % (member.token, rid)).startswith("OK|JOINED|"))
+        # the owner proctors by default; joining their own room makes them a contestant
+        reply = host.call("JOIN|%s|%d" % (host.token, rid))
+        self.assertTrue(reply.startswith("OK|JOINED|"), reply)
+        reply = member.call("JOIN|%s|%d" % (member.token, rid))
+        self.assertTrue(reply.startswith("OK|JOINED|"), reply)
         host.wait_event("EVT|MEMBER_JOINED")
         return host, member, rid
 
@@ -55,9 +59,10 @@ class ExamTest(QuizTestCase):
         self.assertErr(member.call("START_ROOM|%s|%d" % (member.token, rid)), "FORBIDDEN")
         self.assertErr(member.call("END_ROOM|%s|%d" % (member.token, rid)), "FORBIDDEN")
 
-    def test_start_requires_two_members_and_waiting(self):
+    def test_start_requires_one_contestant_and_waiting(self):
         host = self.user("solo")
         rid = self.create_room(host)
+        # zero contestants (proctor-only room) cannot start
         self.assertErr(host.call("START_ROOM|%s|%d" % (host.token, rid)), "BAD_STATE")
         host, member, rid = self.started()
         self.assertErr(host.call("START_ROOM|%s|%d" % (host.token, rid)), "BAD_STATE")
@@ -96,7 +101,7 @@ class ExamTest(QuizTestCase):
         self.assertEqual(member.wait_event("EVT|RESULT|%d|" % rid), "EVT|RESULT|%d|1/3|1" % rid)
         self.assertEqual(host.wait_event("EVT|RESULT|%d|" % rid), "EVT|RESULT|%d|0/3|2" % rid)
         self.assertEqual(self.server.query("SELECT status FROM rooms WHERE rid = ?", (rid,)), [("FINISHED",)])
-        self.assertEqual(self.server.query("SELECT COUNT(*) FROM attempts WHERE rid = ? AND status = 'SUBMITTED' AND submit_ts = 0", (rid,)), [(2,)])
+        self.assertEqual(self.server.query("SELECT COUNT(*) FROM attempts WHERE rid = ? AND status = 'SUBMITTED' AND submit_ts > 0", (rid,)), [(2,)])
         log = self.server.log_text()
         self.assertIn("AUTO_SUBMIT room=%d" % rid, log)
         self.assertIn("ROOM_FINISHED room=%d" % rid, log)

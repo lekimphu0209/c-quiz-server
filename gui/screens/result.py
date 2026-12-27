@@ -1,5 +1,7 @@
 import time
+from collections import deque
 from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
     QWidget,
     QLabel,
@@ -31,7 +33,7 @@ class DetailAnswersDialog(QDialog):
         layout.setSpacing(14)
 
         lbl_title = QLabel("KẾT QUẢ TỪNG CÂU HỎI")
-        lbl_title.setStyleSheet("font-size: 16px; font-weight: 800; color: #f8fafc;")
+        lbl_title.setStyleSheet("font-size: 16px; font-weight: 800; color: #0f172a;")
         layout.addWidget(lbl_title)
 
         tbl = QTableWidget()
@@ -51,13 +53,8 @@ class DetailAnswersDialog(QDialog):
             it_co = QTableWidgetItem(opts_map.get(correct, str(correct)))
             it_ex = QTableWidgetItem(expl)
 
-            color = "#10b981" if is_correct else "#ef4444"
-            for it in (it_q, it_ch, it_co, it_ex):
-                it.setForeground(Qt.white)
-                if not is_correct and it in (it_ch,):
-                    it.setForeground(Qt.red)
-                elif is_correct:
-                    it.setForeground(Qt.green)
+            it_co.setForeground(QColor("#059669"))
+            it_ch.setForeground(QColor("#059669") if is_correct else QColor("#dc2626"))
 
             tbl.setItem(r, 0, it_q)
             tbl.setItem(r, 1, it_ch)
@@ -81,7 +78,7 @@ class ResultScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
 
         self._init_ui()
 
@@ -103,18 +100,18 @@ class ResultScreen(QWidget):
         sc_layout.setSpacing(10)
         sc_layout.setAlignment(Qt.AlignCenter)
 
-        self.lbl_trophy = QLabel("🏆")
+        self.lbl_trophy = QLabel("★")
         self.lbl_trophy.setStyleSheet("font-size: 44px;")
         self.lbl_trophy.setAlignment(Qt.AlignCenter)
         sc_layout.addWidget(self.lbl_trophy)
 
         self.lbl_score_main = QLabel("8 / 10 CÂU ĐÚNG")
-        self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #10b981;")
+        self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #059669;")
         self.lbl_score_main.setAlignment(Qt.AlignCenter)
         sc_layout.addWidget(self.lbl_score_main)
 
         self.lbl_subtext = QLabel("Tỷ lệ chính xác: 80.0% • Thứ hạng: 1")
-        self.lbl_subtext.setStyleSheet("font-size: 14px; font-weight: 600; color: #94a3b8;")
+        self.lbl_subtext.setStyleSheet("font-size: 14px; font-weight: 600; color: #64748b;")
         self.lbl_subtext.setAlignment(Qt.AlignCenter)
         sc_layout.addWidget(self.lbl_subtext)
 
@@ -128,7 +125,7 @@ class ResultScreen(QWidget):
         lb_layout.setSpacing(12)
 
         self.lbl_lb_title = QLabel("BẢNG XẾP HẠNG PHÒNG THI")
-        self.lbl_lb_title.setStyleSheet("font-size: 15px; font-weight: 800; color: #f1f5f9;")
+        self.lbl_lb_title.setStyleSheet("font-size: 15px; font-weight: 800; color: #1e293b;")
         lb_layout.addWidget(self.lbl_lb_title)
 
         self.tbl_rank = QTableWidget()
@@ -143,7 +140,7 @@ class ResultScreen(QWidget):
 
         # Bottom Actions
         actions = QHBoxLayout()
-        self.btn_detail = QPushButton("🔍 Xem đáp án & giải thích")
+        self.btn_detail = QPushButton("Xem đáp án & giải thích")
         self.btn_detail.setProperty("secondary", "true")
         self.btn_detail.setFixedHeight(42)
         self.btn_detail.clicked.connect(self.do_view_detail)
@@ -153,9 +150,8 @@ class ResultScreen(QWidget):
         self.btn_lobby.setFixedHeight(42)
         self.btn_lobby.clicked.connect(lambda: self.goto("lobby"))
 
-        self.btn_home = QPushButton("🏠 Về trang chủ")
+        self.btn_home = QPushButton("Về trang chủ")
         self.btn_home.setFixedHeight(42)
-        self.btn_home.setStyleSheet("background-color: #4f46e5; color: white; font-weight: 700; border-radius: 8px;")
         self.btn_home.clicked.connect(lambda: self.goto("dashboard"))
 
         actions.addWidget(self.btn_detail)
@@ -165,7 +161,7 @@ class ResultScreen(QWidget):
         layout.addLayout(actions)
 
     def on_enter(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
         res = getattr(self.app_state, "last_result", {})
         if not res:
             return
@@ -176,46 +172,52 @@ class ResultScreen(QWidget):
         total = res.get("total", 10)
         rank = res.get("rank", "-")
 
-        pct = (score / total * 100.0) if total > 0 else 0.0
-        self.lbl_score_main.setText(f"{score} / {total} CÂU ĐÚNG")
-        rank_str = f" • Thứ hạng: {rank}" if rank != "-" and mode != "practice" else ""
-        self.lbl_subtext.setText(f"Tỷ lệ chính xác: {pct:.1f}%{rank_str}")
-
-        if pct >= 80:
-            self.lbl_trophy.setText("🏆")
-            self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #10b981;")
-        elif pct >= 50:
-            self.lbl_trophy.setText("🎯")
-            self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #38bdf8;")
+        is_proctor = res.get("proctor", False)
+        if is_proctor:
+            self.lbl_score_main.setText("KẾT QUẢ PHÒNG THI")
+            self.lbl_score_main.setStyleSheet("font-size: 24px; font-weight: 900; color: #0284c7;")
+            self.lbl_subtext.setText("Bạn là giám thị — bảng xếp hạng bên dưới")
+            self.lbl_trophy.setText("◉")
         else:
-            self.lbl_trophy.setText("📝")
-            self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #f59e0b;")
+            pct = (score / total * 100.0) if total > 0 else 0.0
+            self.lbl_score_main.setText(f"{score} / {total} CÂU ĐÚNG")
+            rank_str = f" • Thứ hạng: {rank}" if rank != "-" and mode != "practice" else ""
+            self.lbl_subtext.setText(f"Tỷ lệ chính xác: {pct:.1f}%{rank_str}")
+
+            if pct >= 80:
+                self.lbl_trophy.setText("★")
+                self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #059669;")
+            elif pct >= 50:
+                self.lbl_trophy.setText("◆")
+                self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #0284c7;")
+            else:
+                self.lbl_trophy.setText("○")
+                self.lbl_score_main.setStyleSheet("font-size: 28px; font-weight: 900; color: #d97706;")
 
         is_practice = (mode == "practice")
         self.leaderboard_box.setVisible(not is_practice)
         self.btn_lobby.setVisible(not is_practice)
-        self.btn_detail.setVisible(True)
+        self.btn_detail.setVisible(not res.get("proctor", False))
 
         if not is_practice and rid:
             # Query full room results to populate leaderboard table
-            self.pending_cmd = "ROOM_RESULT"
+            self.pending_cmds.append("ROOM_RESULT")
             self.net.send(build_cmd("ROOM_RESULT", self.app_state.token, rid))
 
     def on_leave(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def do_view_detail(self):
         # Request latest attempt history to obtain att_id
-        self.pending_cmd = "HISTORY_FOR_DETAIL"
+        self.pending_cmds.append("HISTORY_FOR_DETAIL")
         mode = "practice" if self.app_state.last_result.get("mode") == "practice" else "all"
         self.net.send(build_cmd("HISTORY", self.app_state.token, mode))
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             _, friendly_msg = parse_err(payload)
@@ -245,8 +247,8 @@ class ResultScreen(QWidget):
                     # Highlight user
                     if user == self.app_state.username:
                         for it in (it_rk, it_u, it_sc, it_ts):
-                            it.setBackground(Qt.darkBlue)
-                            it.setForeground(Qt.yellow)
+                            it.setBackground(QColor("#c7d2fe"))
+                            it.setForeground(QColor("#1e1b4b"))
                         self.lbl_subtext.setText(f"Tỷ lệ chính xác: {int(sc)/int(parts[1])*100:.1f}% • Thứ hạng: {rk}")
 
                     self.tbl_rank.setItem(r, 0, it_rk)
@@ -259,7 +261,7 @@ class ResultScreen(QWidget):
                 # First record is latest attempt: att_id:ts:mode:name:score:num_q
                 first = parts[1].split(":")
                 att_id = int(first[0])
-                self.pending_cmd = "HISTORY_DETAIL"
+                self.pending_cmds.append("HISTORY_DETAIL")
                 self.net.send(build_cmd("HISTORY_DETAIL", self.app_state.token, att_id))
             else:
                 QMessageBox.information(self, "Thông báo", "Chưa có dữ liệu bài làm để xem chi tiết.")

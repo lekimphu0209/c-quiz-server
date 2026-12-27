@@ -10,12 +10,13 @@ class RoomTest(QuizTestCase):
     def find(self, client, rid):
         return next((r for r in self.rooms(client) if r[0] == str(rid)), None)
 
-    def test_r01_create_room_owner_is_member(self):
+    def test_r01_create_room_owner_is_proctor_not_member(self):
         host = self.user("host")
         rid = self.create_room(host, n=3, sec=120, cfg="easy:1,medium:1,hard:1", name="Thi giua ky")
         rows = self.server.query("SELECT name, num_q, duration_sec, difficulty_cfg, status, is_practice FROM rooms WHERE rid = ?", (rid,))
         self.assertEqual(rows, [("Thi giua ky", 3, 120, "easy:1,medium:1,hard:1", "WAITING", 0)])
-        self.assertEqual(self.server.query("SELECT COUNT(*) FROM attempts WHERE rid = ?", (rid,)), [(1,)])
+        # the owner proctors the room and must not appear as a contestant
+        self.assertEqual(self.server.query("SELECT COUNT(*) FROM attempts WHERE rid = ?", (rid,)), [(0,)])
 
     def test_r02_ratio_must_match_n(self):
         host = self.user("ratio")
@@ -45,7 +46,7 @@ class RoomTest(QuizTestCase):
         host = self.user("lst")
         rid = self.create_room(host, n=2, sec=90, name="A%7CB:C")
         row = self.find(host, rid)
-        self.assertEqual(row, [str(rid), "A%7CB%3AC", host.username, "WAITING", "2", "90", "1"])
+        self.assertEqual(row, [str(rid), "A%7CB%3AC", host.username, "WAITING", "2", "90", "0"])
         self.assertIsNone(next((r for r in self.rooms(host, "RUNNING") if r[0] == str(rid)), None))
         self.assertIsNotNone(next((r for r in self.rooms(host, "WAITING") if r[0] == str(rid)), None))
         self.assertErr(host.call("LIST_ROOMS|%s|BOGUS" % host.token), "BAD_ARGS")
@@ -58,10 +59,10 @@ class RoomTest(QuizTestCase):
         member = self.user("jm")
         rid = self.create_room(host, n=3, sec=120, cfg="easy:1,medium:1,hard:1")
         reply = member.call("JOIN|%s|%d" % (member.token, rid))
-        self.assertEqual(reply, "OK|JOINED|%d|Phong thi|%s|3|120|easy:1,medium:1,hard:1|%s,%s" % (rid, host.username, host.username, member.username))
+        self.assertEqual(reply, "OK|JOINED|%d|Phong thi|%s|3|120|easy:1,medium:1,hard:1|%s" % (rid, host.username, member.username))
         self.assertEqual(host.wait_event("EVT|MEMBER_JOINED"), "EVT|MEMBER_JOINED|%d|%s" % (rid, member.username))
         self.assertTrue(member.no_event("EVT|MEMBER_JOINED"))
-        self.assertEqual(self.find(host, rid)[6], "2")
+        self.assertEqual(self.find(host, rid)[6], "1")
 
     def test_r06_join_started_room(self):
         host = self.user("sh")
@@ -78,6 +79,8 @@ class RoomTest(QuizTestCase):
         rid = self.create_room(host)
         member.call("JOIN|%s|%d" % (member.token, rid))
         self.assertErr(member.call("JOIN|%s|%d" % (member.token, rid)), "ALREADY_JOINED")
+        # the proctor may join their own room once as a contestant, but not twice
+        self.assertTrue(host.call("JOIN|%s|%d" % (host.token, rid)).startswith("OK|JOINED|"))
         self.assertErr(host.call("JOIN|%s|%d" % (host.token, rid)), "ALREADY_JOINED")
 
     def test_r08_join_missing_room(self):
@@ -93,7 +96,7 @@ class RoomTest(QuizTestCase):
         host.wait_event("EVT|MEMBER_JOINED")
         self.assertEqual(member.call("LEAVE_ROOM|%s|%d" % (member.token, rid)), "OK|LEFT")
         self.assertEqual(host.wait_event("EVT|MEMBER_LEFT"), "EVT|MEMBER_LEFT|%d|%s" % (rid, member.username))
-        self.assertEqual(self.find(host, rid)[6], "1")
+        self.assertEqual(self.find(host, rid)[6], "0")
         self.assertErr(member.call("LEAVE_ROOM|%s|%d" % (member.token, rid)), "BAD_STATE")
 
     def test_r10_owner_leave_closes_room(self):
@@ -145,12 +148,14 @@ class RoomTest(QuizTestCase):
     def test_l03_room_full(self):
         host = self.user("fh")
         rid = self.create_room(host)
-        for _ in range(19):
+        # 50 contestants fill the room; the proctoring owner does not take a seat
+        for _ in range(50):
             joiner = self.user("fj")
             self.assertTrue(joiner.call("JOIN|%s|%d" % (joiner.token, rid)).startswith("OK|JOINED|"))
         extra = self.user("fx")
         self.assertErr(extra.call("JOIN|%s|%d" % (extra.token, rid)), "ROOM_FULL")
-        self.assertEqual(self.find(host, rid)[6], "20")
+        self.assertEqual(self.find(host, rid)[6], "50")
+        self.assertTrue(host.call("JOIN|%s|%d" % (host.token, rid)).startswith("ERR|ROOM_FULL|"))
 
 
 if __name__ == "__main__":

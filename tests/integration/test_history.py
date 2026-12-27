@@ -92,7 +92,8 @@ class HistoryTest(QuizTestCase):
         self.practice_done(client, n=3, difficulty="hard", topic="net", right=3)
         self.practice_done(client, n=2, difficulty="easy", topic="net", right=1)
         reply = client.call("STATS|" + client.token).split("|")
-        self.assertEqual(reply[:9], ["OK", "2", "200", "1", "2", "0", "0", "3", "3"])
+        # avg là trung bình phần trăm mỗi bài (x100): (3/3=100% + 1/2=50%) / 2 = 75% → 7500
+        self.assertEqual(reply[:9], ["OK", "2", "7500", "1", "2", "0", "0", "3", "3"])
         self.assertEqual(reply[9], "net:4/5")
 
     def test_q07_admin_global_stats(self):
@@ -105,6 +106,35 @@ class HistoryTest(QuizTestCase):
         self.assertEqual(reply[0], "OK")
         self.assertGreaterEqual(int(reply[1]), 1)
         self.assertEqual(len(reply), 10)
+        admin.close()
+
+    def test_h06_admin_global_history(self):
+        student = self.user("hv")
+        self.practice_done(student)
+        # regular users cannot request the global scope
+        self.assertErr(student.call("HISTORY|%s|all|ALL" % student.token), "FORBIDDEN")
+        self.assertErr(student.call("HISTORY|%s|all|bogus" % student.token), "BAD_ARGS")
+        admin = self.admin()
+        reply = admin.call("HISTORY|%s|all|ALL" % admin.token)
+        self.assertTrue(reply.startswith("OK|"), reply)
+        rows = [item.split(":") for item in reply.split("|")[1:]]
+        mine = [r for r in rows if len(r) >= 7 and r[6] == student.username]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0][2], "practice")
+        self.assertEqual(mine[0][3], "practice%3A" + student.username)
+        # 8th field carries the room id so clients can group by real room
+        self.assertEqual(len(mine[0]), 8)
+        self.assertEqual(int(mine[0][7]), int(self.server.query("SELECT rid FROM attempts WHERE att_id = ?", (mine[0][0],))[0][0]))
+        # personal format is unchanged: exactly 6 fields, no username
+        personal = self.history(student)
+        self.assertTrue(all(len(r) == 6 for r in personal))
+        # admin may open the detail of another user's finished attempt…
+        att = mine[0][0]
+        detail = admin.call("HISTORY_DETAIL|%s|%s" % (admin.token, att))
+        self.assertTrue(detail.startswith("OK|"), detail)
+        # …while a regular user still cannot
+        other = self.user("hw")
+        self.assertErr(other.call("HISTORY_DETAIL|%s|%s" % (other.token, att)), "FORBIDDEN")
         admin.close()
 
 

@@ -1,3 +1,4 @@
+from collections import deque
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QWidget,
@@ -35,7 +36,7 @@ class AddQuestionDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Thêm câu hỏi mới")
-        self.resize(520, 560)
+        self.setMinimumSize(540, 620)
         self._init_ui()
 
     def _init_ui(self):
@@ -155,7 +156,7 @@ class AdminScreen(QWidget):
         self.app_state = app_state
         self.net = net
         self.goto = goto_callback
-        self.pending_cmd = None
+        self.pending_cmds = deque()
 
         self.all_questions = []
         self.selected_qid = None
@@ -174,10 +175,10 @@ class AdminScreen(QWidget):
         self.btn_back.setFixedWidth(120)
         self.btn_back.clicked.connect(lambda: self.goto("dashboard"))
 
-        lbl_title = QLabel("QUẢN TRỊ HỆ THỐNG — NGÂN HÀNG CÂU HỎI")
+        lbl_title = QLabel("QUẢN TRỊ — NGÂN HÀNG CÂU HỎI")
         lbl_title.setProperty("heading", "true")
 
-        self.btn_refresh = QPushButton("🔄 Làm mới")
+        self.btn_refresh = QPushButton("Làm mới")
         self.btn_refresh.setProperty("secondary", "true")
         self.btn_refresh.setFixedWidth(110)
         self.btn_refresh.clicked.connect(self.reload_all)
@@ -191,16 +192,16 @@ class AdminScreen(QWidget):
 
         # Actions Row
         actions_row = QHBoxLayout()
-        self.btn_add = QPushButton("＋ Thêm câu hỏi")
+        self.btn_add = QPushButton("+ Thêm câu hỏi")
         self.btn_add.setProperty("success", "true")
         self.btn_add.clicked.connect(self.do_add_question)
 
-        self.btn_delete = QPushButton("🗑 Xóa đã chọn")
+        self.btn_delete = QPushButton("Xóa đã chọn")
         self.btn_delete.setProperty("danger", "true")
         self.btn_delete.setEnabled(False)
         self.btn_delete.clicked.connect(self.do_delete_question)
 
-        self.btn_import = QPushButton("📂 Import CSV")
+        self.btn_import = QPushButton("Import CSV")
         self.btn_import.setProperty("secondary", "true")
         self.btn_import.clicked.connect(self.do_import_csv)
 
@@ -237,14 +238,14 @@ class AdminScreen(QWidget):
         s_layout.setSpacing(10)
 
         lbl_stats_hdr = QLabel("THỐNG KÊ TOÀN HỆ THỐNG (STATS ALL)")
-        lbl_stats_hdr.setStyleSheet("font-size: 14px; font-weight: 800; color: #f59e0b;")
+        lbl_stats_hdr.setStyleSheet("font-size: 14px; font-weight: 800; color: #d97706;")
         s_layout.addWidget(lbl_stats_hdr)
 
         m_row = QHBoxLayout()
         self.lbl_sys_attempts = QLabel("Tổng lượt thi: 0")
-        self.lbl_sys_attempts.setStyleSheet("font-size: 14px; font-weight: 700; color: #e2e8f0;")
+        self.lbl_sys_attempts.setStyleSheet("font-size: 14px; font-weight: 700; color: #1e293b;")
         self.lbl_sys_avg = QLabel("Điểm trung bình: 0.0%")
-        self.lbl_sys_avg.setStyleSheet("font-size: 14px; font-weight: 700; color: #10b981;")
+        self.lbl_sys_avg.setStyleSheet("font-size: 14px; font-weight: 700; color: #059669;")
         m_row.addWidget(self.lbl_sys_attempts)
         m_row.addSpacing(24)
         m_row.addWidget(self.lbl_sys_avg)
@@ -264,18 +265,18 @@ class AdminScreen(QWidget):
         self.reload_all()
 
     def on_leave(self):
-        self.pending_cmd = None
+        self.pending_cmds.clear()
 
     def reload_all(self):
         self.fetch_questions()
         self.fetch_sys_stats()
 
     def fetch_questions(self):
-        self.pending_cmd = "LIST_QUESTIONS"
+        self.pending_cmds.append("LIST_QUESTIONS")
         self.net.send(build_cmd("LIST_QUESTIONS", self.app_state.token))
 
     def fetch_sys_stats(self):
-        self.pending_cmd = "STATS"
+        self.pending_cmds.append("STATS")
         self.net.send(build_cmd("STATS", self.app_state.token, "ALL"))
 
     def on_selection_changed(self):
@@ -292,7 +293,7 @@ class AdminScreen(QWidget):
         dlg = AddQuestionDialog(self)
         if dlg.exec_() == QDialog.Accepted:
             content, a, b, c, d, correct, diff, topic, expl = dlg.get_data()
-            self.pending_cmd = "ADD_QUESTION"
+            self.pending_cmds.append("ADD_QUESTION")
             self.net.send(build_cmd("ADD_QUESTION", self.app_state.token, content, a, b, c, d, correct, diff, topic, expl))
 
     def do_delete_question(self):
@@ -305,7 +306,7 @@ class AdminScreen(QWidget):
             QMessageBox.Yes | QMessageBox.No,
         )
         if reply == QMessageBox.Yes:
-            self.pending_cmd = "DEL_QUESTION"
+            self.pending_cmds.append("DEL_QUESTION")
             self.net.send(build_cmd("DEL_QUESTION", self.app_state.token, self.selected_qid))
 
     def do_import_csv(self):
@@ -317,15 +318,14 @@ class AdminScreen(QWidget):
             "data/sample_questions.csv",
         )
         if ok and path.strip():
-            self.pending_cmd = "IMPORT_CSV"
+            self.pending_cmds.append("IMPORT_CSV")
             self.net.send(build_cmd("IMPORT_CSV", self.app_state.token, path.strip()))
 
     def on_response(self, payload: str):
-        if not self.pending_cmd:
+        if not self.pending_cmds:
             return
 
-        cmd = self.pending_cmd
-        self.pending_cmd = None
+        cmd = self.pending_cmds.popleft()
 
         if payload.startswith("ERR|"):
             _, friendly_msg = parse_err(payload)
@@ -412,18 +412,18 @@ class AdminScreen(QWidget):
             row = QHBoxLayout()
             lbl = QLabel(f"{name} ({c}/{tot}):")
             lbl.setFixedWidth(140)
-            lbl.setStyleSheet("color: #cbd5e1; font-weight: 600; font-size: 12px;")
+            lbl.setStyleSheet("color: #475569; font-weight: 600; font-size: 12px;")
 
             bar = QProgressBar()
             bar.setRange(0, 100)
             bar.setValue(pct)
             bar.setStyleSheet(f"""
                 QProgressBar {{
-                    border: 1px solid #334155;
+                    border: 1px solid #e2e8f0;
                     border-radius: 6px;
                     text-align: center;
-                    background-color: #0f172a;
-                    color: white;
+                    background-color: #f1f5f9;
+                    color: #0f172a;
                     font-weight: bold;
                     height: 20px;
                 }}

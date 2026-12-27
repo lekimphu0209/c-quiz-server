@@ -1,4 +1,7 @@
+import logging
+import os
 import sys
+from logging.handlers import RotatingFileHandler
 from dataclasses import dataclass, field
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -13,18 +16,45 @@ from PyQt5.QtWidgets import (
     QMessageBox,
 )
 from state import AppState
-from styles import DARK_STYLE
+from styles import LIGHT_STYLE
 from net import NetThread
 from screens import (
     LoginScreen,
     DashboardScreen,
     LobbyScreen,
     WaitingScreen,
+    MonitorScreen,
     ExamScreen,
     ResultScreen,
     HistoryScreen,
     AdminScreen,
 )
+
+log = logging.getLogger("gui")
+
+
+def setup_logging():
+    """Log ra console và logs/gui.log (cạnh thư mục gui/) để soi luồng hoạt động.
+
+    Format timestamp giống server.log để đối chiếu hai phía theo thời gian.
+    File xoay vòng 1MB x 3 bản để log không phình vô hạn.
+    """
+    log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "logs")
+    os.makedirs(log_dir, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        handlers=[
+            logging.StreamHandler(),
+            RotatingFileHandler(
+                os.path.join(log_dir, "gui.log"),
+                maxBytes=1024 * 1024,
+                backupCount=3,
+                encoding="utf-8",
+            ),
+        ],
+    )
 
 
 class MainWindow(QMainWindow):
@@ -58,7 +88,7 @@ class MainWindow(QMainWindow):
         b_layout = QHBoxLayout(self.banner)
         b_layout.setContentsMargins(16, 4, 16, 4)
 
-        self.lbl_banner = QLabel("⚠️ Mất kết nối tới máy chủ! Vui lòng đăng nhập lại để tiếp tục.")
+        self.lbl_banner = QLabel("⚠ Mất kết nối tới máy chủ! Vui lòng đăng nhập lại để tiếp tục.")
         self.lbl_banner.setStyleSheet("font-weight: 700; color: white;")
 
         self.btn_reconnect = QPushButton("Kết nối lại")
@@ -80,6 +110,7 @@ class MainWindow(QMainWindow):
             "dashboard": DashboardScreen(self.app_state, self.net, self.goto),
             "lobby": LobbyScreen(self.app_state, self.net, self.goto),
             "waiting": WaitingScreen(self.app_state, self.net, self.goto),
+            "monitor": MonitorScreen(self.app_state, self.net, self.goto),
             "exam": ExamScreen(self.app_state, self.net, self.goto),
             "result": ResultScreen(self.app_state, self.net, self.goto),
             "history": HistoryScreen(self.app_state, self.net, self.goto),
@@ -103,6 +134,7 @@ class MainWindow(QMainWindow):
         if cur_widget and hasattr(cur_widget, "on_leave"):
             cur_widget.on_leave()
 
+        log.info("screen %s -> %s", self.current_name, name)
         target_widget = self.screens[name]
         self.current_name = name
         self.stack.setCurrentWidget(target_widget)
@@ -111,11 +143,13 @@ class MainWindow(QMainWindow):
             target_widget.on_enter()
 
     def route_response(self, payload: str):
+        log.info("RES  [%s] %.200s", self.current_name, payload)
         cur_widget = self.stack.currentWidget()
         if cur_widget and hasattr(cur_widget, "on_response"):
             cur_widget.on_response(payload)
 
     def route_event(self, payload: str):
+        log.info("EVT  %.200s", payload)
         parts = payload.split("|")
         if len(parts) < 2:
             return
@@ -129,10 +163,14 @@ class MainWindow(QMainWindow):
             else:
                 rid = parts[2] if len(parts) > 2 else ""
                 score_str = parts[3] if len(parts) > 3 else ""
-                self.statusBar().showMessage(f"🔔 Phòng #{rid} vừa kết thúc! Điểm: {score_str}", 6000)
+                self.statusBar().showMessage(f"Phòng #{rid} vừa kết thúc! Điểm: {score_str}", 6000)
 
         elif evt_type in ("MEMBER_JOINED", "MEMBER_LEFT", "ROOM_CLOSED", "EXAM"):
             if self.current_name == "waiting":
+                cur_widget.handle_event(payload)
+
+        elif evt_type in ("SUBMITTED", "ROOM_FINISHED"):
+            if self.current_name == "monitor":
                 cur_widget.handle_event(payload)
 
         elif evt_type == "TICK":
@@ -140,6 +178,7 @@ class MainWindow(QMainWindow):
                 cur_widget.handle_event(payload)
 
     def on_disconnected(self):
+        log.warning("server disconnected (screen=%s)", self.current_name)
         self.banner.setVisible(True)
         if self.current_name == "exam":
             QMessageBox.warning(
@@ -152,6 +191,7 @@ class MainWindow(QMainWindow):
         self.goto("login")
 
     def do_reconnect(self):
+        log.info("reconnect requested")
         self.banner.setVisible(False)
         self.goto("login")
 
@@ -168,13 +208,16 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
 
+        log.info("app closed (screen=%s)", self.current_name)
         self.net.disconnect()
         event.accept()
 
 
 def main():
+    setup_logging()
+    log.info("=== GUI started ===")
     app = QApplication(sys.argv)
-    app.setStyleSheet(DARK_STYLE)
+    app.setStyleSheet(LIGHT_STYLE)
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())

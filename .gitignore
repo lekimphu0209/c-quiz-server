@@ -94,3 +94,13 @@ ENV/
 # Environment & Secret files
 .env
 .env.*
+
+# Node / Web build
+node_modules/
+dist/
+npm-debug.log*
+
+# Scratch & one-off artifacts
+tools/_*
+*_edits.json
+*.docx

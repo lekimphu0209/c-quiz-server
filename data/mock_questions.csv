@@ -1,0 +1,40 @@
+Giao thức nào hoạt động ở tầng giao vận và đảm bảo truyền dữ liệu tin cậy?;UDP;TCP;IP;ICMP;1;easy;net;TCP là giao thức hướng kết nối, có bắt tay 3 bước và cơ chế ACK/retries.
+Quá trình bắt tay 3 bước của TCP gồm các gói nào?;SYN - SYN/ACK - ACK;ACK - SYN - FIN;SYN - ACK - FIN;FIN - ACK - RST;0;easy;net;Client gửi SYN, server trả SYN/ACK, client gửi ACK là xong kết nối.
+Port mặc định của giao thức HTTP là bao nhiêu?;21;25;80;443;2;easy;net;HTTP dùng port 80, HTTPS dùng port 443.
+Trong lập trình socket C, hàm nào dùng để gán địa chỉ cho socket?;connect();bind();listen();accept();1;easy;net;bind() gán cặp IP:port cho socket phía server.
+Hàm socket() trong C trả về kiểu dữ liệu gì?;Con trỏ cấu trúc sockaddr;File descriptor (int);Chuỗi địa chỉ IP;Handle của Windows;1;medium;net;Trên POSIX socket là một file descriptor số nguyên.
+Địa chỉ IPv4 có độ dài bao nhiêu bit?;16;32;64;128;1;easy;net;IPv4 là 32 bit, IPv6 là 128 bit.
+Lớp nào trong mô hình OSI chịu trách nhiệm định tuyến gói tin?;Data Link;Network;Transport;Session;1;medium;net;Tầng Network (lớp 3) chứa IP và router định tuyến.
+Giao thức DNS dùng chủ yếu trên port nào?;53;67;69;110;0;medium;net;DNS query thường dùng UDP port 53, zone transfer dùng TCP 53.
+Lệnh nào trên Linux dùng để xem các kết nối TCP đang mở?;ls;ifconfig;netstat;chmod;2;easy;net;netstat -tuln liệt kê các socket đang listen/kết nối.
+Khi server gọi listen(fd, backlog), tham số backlog có ý nghĩa gì?;Kích thước buffer nhận;Số kết nối chờ tối đa trong hàng đợi;Thời gian timeout;Số thread tối đa;1;hard;net;backlog giới hạn hàng đợi các kết nối đang chờ accept().
+Câu lệnh nào in ra màn hình trong C?;scanf;printf;gets;puts luôn sai;1;easy;c;printf() in chuỗi định dạng ra stdout.
+Kiểu dữ liệu nào chiếm đúng 1 byte trên hầu hết hệ thống?;int;short;char;long;2;easy;c;char luôn là 1 byte theo chuẩn C.
+Toán tử nào lấy địa chỉ của biến trong C?;*;&;->;%;1;easy;c;Toán tử & trả về địa chỉ bộ nhớ của biến.
+Kết quả của biểu thức 7 % 3 trong C là bao nhiêu?;0;1;2;3;1;easy;c;7 chia 3 được 2 dư 1.
+Hàm nào cấp phát bộ nhớ động trong C?;malloc();free();sizeof();strcpy();0;easy;c;malloc() cấp phát vùng nhớ trên heap, cần free() sau khi dùng.
+Con trỏ NULL trong C nghĩa là gì?;Con trỏ trỏ địa chỉ 0;Con trỏ không trỏ tới đối tượng hợp lệ nào;Con trỏ lỗi hệ thống;Con trỏ đã bị xóa;1;medium;c;NULL là giá trị đặc biệt biểu thị con trỏ không trỏ tới đâu.
+Chuỗi ký tự trong C kết thúc bằng ký tự nào?;\n;\t;\0;EOF;2;easy;c;Mọi chuỗi C đều kết thúc bằng null terminator \0.
+Hàm nào so sánh hai chuỗi trong C?;strcmp();strcat();strlen();strcpy();0;medium;c;strcmp() trả 0 nếu hai chuỗi giống nhau.
+Từ khóa nào dùng để định nghĩa hằng số trong C?;const;static;volatile;register;0;easy;c;const khai báo biến chỉ đọc sau khi khởi tạo.
+Vòng lặp nào chắc chắn chạy ít nhất một lần?;for;while;do-while;if;2;medium;c;do-while kiểm tra điều kiện sau khi thân vòng lặp chạy.
+Hàm pthread_create() trong C dùng để làm gì?;Tạo tiến trình con;Tạo luồng mới;Tạo mutex;Tạo socket;1;medium;os;pthread_create() tạo một thread mới trong tiến trình hiện tại.
+Mutex trong lập trình đa luồng dùng để làm gì?;Tăng tốc độ xử lý;Đồng bộ truy cập tài nguyên dùng chung;Tạo tiến trình;Quản lý file;1;medium;os;Mutex khóa vùng găng, tránh race condition giữa các thread.
+Tiến trình cha tạo tiến trình con bằng system call nào trên Linux?;spawn();fork();clone();exec();1;easy;os;fork() nhân bản tiến trình, trả 0 ở con và PID con ở cha.
+Hiện tượng race condition xảy ra khi nào?;Khi CPU quá nóng;Khi nhiều luồng truy cập dữ liệu chung không đồng bộ;Khi hết RAM;Khi mạng chậm;1;easy;os;Kết quả phụ thuộc thứ tự xen kẽ không kiểm soát của các luồng.
+Deadlock trong hệ điều hành là gì?;Lỗi chia cho 0;Các tiến trình chờ tài nguyên của nhau vòng tròn vĩnh viễn;Mất kết nối mạng;Tràn bộ nhớ heap;1;medium;os;Cần đủ 4 điều kiện Coffman: mutual exclusion, hold-and-wait, no-preemption, circular wait.
+System call nào dùng để đọc dữ liệu từ file descriptor?;write();read();open();close();1;easy;os;read(fd, buf, n) đọc tối đa n byte từ fd vào buffer.
+Bộ nhớ ảo (virtual memory) cho phép điều gì?;Chạy chương trình lớn hơn RAM vật lý;Tăng tốc CPU;Giảm kích thước ổ cứng;Tắt phân trang;0;hard;os;OS hoán đổi page giữa RAM và disk nên địa chỉ ảo có thể lớn hơn RAM.
+Semaphore khác mutex cơ bản ở điểm nào?;Semaphore cho phép nhiều luồng cùng vào vùng găng đến một ngưỡng;Hoàn toàn giống mutex;Chỉ dùng được trong kernel;Không cần init;0;hard;os;Counting semaphore cho phép N luồng, mutex chỉ 0/1 và có khái niệm owner.
+Lệnh nào biên dịch file main.c với pthread?;gcc main.c -o app -pthread;gcc -pthread-only main.c;make pthread;ld main.c;0;medium;os;Cần flag -pthread ở cả compile và link khi dùng POSIX threads.
+Lệnh kill -9 PID trong Linux có tác dụng gì?;Tạm dừng tiến trình;Gửi SIGKILL buộc dừng tiến trình ngay;Đổi quyền tiến trình;Restart tiến trình;1;medium;os;SIGKILL không thể bắt hay chặn, tiến trình bị giết lập tức.
+Kiến trúc client-server khác P2P ở điểm nào?;Client-server có một nút trung tâm phục vụ nhiều client;P2P cần server DNS;Client-server không dùng socket;P2P không chạy trên Internet;0;easy;net;Trong client-server, server lắng nghe và client chủ động kết nối.
+Hàm select() trong lập trình mạng dùng để làm gì?;Chọn giao thức;Giám sát nhiều file descriptor cùng lúc;Chọn port ngẫu nhiên;Kết nối database;1;hard;net;select() chặn tới khi một trong các fd được giám sát sẵn sàng đọc/ghi.
+Kích thước tối đa lý thuyết của một gói UDP payload là?;512 byte;1460 byte;65535 byte;1500 byte;2;hard;net;UDP header dùng trường length 16 bit nên tối đa 65535 byte trừ header.
+Hàm nào chuyển port number sang network byte order?;htons();ntohl();inet_addr();atoi();0;medium;net;htons = host to network short, dùng cho port 16 bit trong sockaddr_in.
+Địa chỉ nào thuộc lớp mạng riêng (private) theo RFC 1918?;8.8.8.8;192.168.1.10;120.72.5.4;255.255.255.0;1;medium;net;Dải private: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16.
+Trong C, kích thước kiểu int thường là bao nhiêu byte trên máy 64-bit?;2;4;8;16;1;easy;c;Theo mô hình LP64 phổ biến trên Linux 64-bit, int vẫn là 4 byte.
+Hàm snprintf() an toàn hơn sprintf() vì lý do nào?;Nhanh hơn;Giới hạn số byte ghi vào buffer;Tự cấp phát bộ nhớ;Hỗ trợ Unicode;1;medium;c;snprintf() nhận tham số kích thước buffer, tránh buffer overflow.
+Toán tử -> trong C dùng khi nào?;So sánh con trỏ;Truy cập member qua con trỏ struct;Khai báo hàm;Trừ số nguyên;1;easy;c;p->field tương đương (*p).field.
+Trong C, hàm nào đóng file descriptor mở bởi open() hoặc socket()?;fclose();close();shutdown() duy nhất;exit();1;easy;os;close(fd) giải phóng file descriptor, còn fclose() dành cho FILE* của stdio.
+Biến môi trường được đọc trong C bằng hàm nào?;getenv();environ duy nhất;getenv_s();sysenv();0;medium;os;getenv("NAME") trong stdlib.h trả về giá trị biến môi trường hoặc NULL.

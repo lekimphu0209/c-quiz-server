@@ -1,4 +1,5 @@
 #include <errno.h>
+#include <malloc.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -23,6 +24,11 @@
 #define DEFAULT_PORT 5000
 #define ACCEPT_POLL_MS 500
 #define SEND_TIMEOUT_SEC 5
+// recv wakes every 15s so silent sockets can't hold a session slot forever;
+// unauthenticated connections get a total AUTH_DEADLINE_SEC to log in.
+#define RECV_TIMEOUT_SEC 15
+#define AUTH_DEADLINE_SEC 60
+#define DEFAULT_MAX_CONN_PER_IP 8
 
 typedef struct {
     int         port;
@@ -31,6 +37,7 @@ typedef struct {
 } server_config_t;
 
 static volatile sig_atomic_t g_stop = 0;
+static int g_max_conn_per_ip = DEFAULT_MAX_CONN_PER_IP;
 
 static void on_signal(int signo)
 {
@@ -96,13 +103,21 @@ static int open_listener(int port)
 
 static void configure_client(int fd)
 {
-    struct timeval timeout = { SEND_TIMEOUT_SEC, 0 };
+    struct timeval send_timeout = { SEND_TIMEOUT_SEC, 0 };
+    struct timeval recv_timeout = { RECV_TIMEOUT_SEC, 0 };
     int yes = 1;
 
     // bound blocking sends so a stalled peer cannot freeze pushers
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout));
+    // wake recv periodically so idle pre-auth connections can be reaped
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &recv_timeout, sizeof(recv_timeout));
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
 }
+
+// workers never recurse deeply and big buffers live on the heap, so 1 MB of
+// stack is ample; the 8 MB default would reserve 4 GB of virtual memory at
+// MAX_CLIENTS=500 for no benefit.
+#define WORKER_STACK_BYTES (1024u * 1024u)
 
 static void *client_main(void *arg)
 {
@@ -110,9 +125,17 @@ static void *client_main(void *arg)
     char *buf = malloc(MAX_PAYLOAD + 1);
     uint32_t len = 0;
     int rc = FRAME_ERROR;
+    time_t auth_deadline = time(NULL) + AUTH_DEADLINE_SEC;
 
     while (buf) {
         rc = recv_frame(sess->fd, buf, MAX_PAYLOAD + 1, &len);
+        if (rc == FRAME_TIMEOUT) {
+            // authenticated users may idle; guests must log in before the deadline
+            if (sess->user_id != 0 || time(NULL) < auth_deadline) continue;
+            log_msg(LOG_WARN, "fd=%d auth deadline reached, closing", sess->fd);
+            session_send(sess, "ERR|TIMEOUT|authentication deadline exceeded");
+            break;
+        }
         if (rc != FRAME_OK) break;
         protocol_handle(sess, buf);
     }
@@ -125,6 +148,7 @@ static void *client_main(void *arg)
 
 static int spawn_worker(session_t *sess)
 {
+    pthread_attr_t attr;
     sigset_t block;
     sigset_t previous;
     int rc = 0;
@@ -134,7 +158,13 @@ static int spawn_worker(session_t *sess)
     sigaddset(&block, SIGINT);
     sigaddset(&block, SIGTERM);
     pthread_sigmask(SIG_BLOCK, &block, &previous);
-    rc = pthread_create(&sess->thread, NULL, client_main, sess);
+    if (pthread_attr_init(&attr) == 0 && pthread_attr_setstacksize(&attr, WORKER_STACK_BYTES) == 0) {
+        rc = pthread_create(&sess->thread, &attr, client_main, sess);
+        pthread_attr_destroy(&attr);
+    } else {
+        // fall back to the default stack size rather than refusing the client
+        rc = pthread_create(&sess->thread, NULL, client_main, sess);
+    }
     pthread_sigmask(SIG_SETMASK, &previous, NULL);
     return rc;
 }
@@ -148,7 +178,16 @@ static void accept_client(int listen_fd)
 
     if (fd < 0) return;
     configure_client(fd);
-    sess = session_reserve(fd);
+    // cap connections per address so one host cannot drain the session pool
+    if (g_max_conn_per_ip > 0 && (ntohl(peer.sin_addr.s_addr) & 0xFF000000u) != 0x7F000000u
+        && session_count_ip(peer.sin_addr.s_addr) >= g_max_conn_per_ip) {
+        log_msg(LOG_WARN, "fd=%d rejected, per-IP limit %d from %s",
+                fd, g_max_conn_per_ip, inet_ntoa(peer.sin_addr));
+        send_text(fd, "ERR|INTERNAL|too many connections from your address");
+        close(fd);
+        return;
+    }
+    sess = session_reserve(fd, peer.sin_addr.s_addr);
     if (!sess) {
         log_msg(LOG_WARN, "fd=%d rejected, %d clients connected", fd, MAX_CLIENTS);
         send_text(fd, "ERR|INTERNAL|server full");
@@ -208,6 +247,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [port 1-65535]\n", argv[0]);
         return 2;
     }
+    // every worker thread allocates, so glibc would spawn up to 8 x ncpu
+    // malloc arenas reserving 64 MB of virtual memory each; because command
+    // processing is serialized by the core lock anyway, two arenas suffice.
+    // glibc reads MALLOC_ARENA_MAX before main, so tune it through mallopt
+    // here instead; operators can still lower it further via the environment.
+    mallopt(M_ARENA_MAX, 2);
     log_open(cfg.log_path, 1);
     install_signals();
     sessions_init();
@@ -216,7 +261,14 @@ int main(int argc, char **argv)
     listen_fd = open_listener(cfg.port);
     if (listen_fd < 0 || exam_ticker_start() != 0) goto cleanup;
 
-    log_msg(LOG_INFO, "listening on 0.0.0.0:%d", cfg.port);
+    {
+        const char *limit = getenv("MAX_CONN_PER_IP");
+        if (limit && *limit) {
+            int parsed = 0;
+            if (parse_int(limit, &parsed) == 0 && parsed >= 0) g_max_conn_per_ip = parsed;
+        }
+    }
+    log_msg(LOG_INFO, "listening on 0.0.0.0:%d (max %d conn/ip)", cfg.port, g_max_conn_per_ip);
     accept_loop(listen_fd);
     rc = 0;
 

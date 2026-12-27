@@ -1,0 +1,42 @@
+# Production compose: prebuilt multi-stage image, no source bind-mount.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Set secrets in .env (see env.example) before deploying.
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    image: c-quiz-server:latest
+    container_name: c-quiz-server
+    restart: unless-stopped
+    # 500 concurrent sessions need well over 512 open fds (sockets + db + log)
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
+    ports:
+      - "${HOST_PORT:-5001}:5000"
+    volumes:
+      - c_quiz_db:/data
+    environment:
+      - PORT=5000
+      - DB_PATH=/data/exam.db
+      - LOG_PATH=/data/server.log
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      - MAX_CONN_PER_IP=${MAX_CONN_PER_IP:-8}
+      # prod: mock seeding off unless explicitly enabled
+      - SEED_MOCK=${SEED_MOCK:-false}
+    networks:
+      - quiz-net
+
+volumes:
+  c_quiz_db:
+    name: c_quiz_db
+
+networks:
+  quiz-net:
+    name: quiz-net
+    driver: bridge

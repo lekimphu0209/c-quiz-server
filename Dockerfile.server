@@ -1,4 +1,5 @@
-FROM ubuntu:22.04
+# ---------- build stage ----------
+FROM ubuntu:22.04 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -7,21 +8,52 @@ RUN apt-get update && apt-get install -y \
     gcc \
     make \
     libsqlite3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY Makefile ./
+COPY src ./src
+COPY tests ./tests
+
+# release build (-O2, fortify, stack protector, PIE) + run unit tests
+RUN make release && make test
+
+# ---------- runtime stage ----------
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    libsqlite3-0 \
     sqlite3 \
-    valgrind \
-    gdb \
-    curl \
     python3 \
     dos2unix \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -r quiz && useradd -r -g quiz -d /app quiz \
+    && mkdir -p /app /data /app/logs && chown -R quiz:quiz /app /data
 
 WORKDIR /app
 
+COPY --from=build --chown=quiz:quiz /src/server /app/server
+COPY --chown=quiz:quiz docker/entrypoint-server.sh /app/docker/entrypoint-server.sh
+COPY --chown=quiz:quiz data/seed_mock.py /app/data/seed_mock.py
+COPY --chown=quiz:quiz data/question_bank.csv /app/data/question_bank.csv
+COPY --chown=quiz:quiz tools/load_test.py /app/tools/load_test.py
+COPY --chown=quiz:quiz tools/import_bank.py /app/tools/import_bank.py
+
+RUN chmod +x /app/docker/entrypoint-server.sh /app/server
+
+USER quiz
+
 ENV PORT=5000
 ENV DB_PATH=/data/exam.db
+ENV LOG_PATH=/data/server.log
 
 VOLUME ["/data"]
 
 EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python3 -c "import socket,os; s=socket.create_connection(('127.0.0.1', int(os.environ.get('PORT','5000'))), 3); s.close()"
 
 CMD ["/app/docker/entrypoint-server.sh"]
