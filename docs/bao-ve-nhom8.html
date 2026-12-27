@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT4062 Nhóm 8 — Chức năng &amp; vị trí code theo thành viên</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F5F0;
+    --surface: #FFFFFF;
+    --ink: #132230;
+    --muted: #4A5A6A;
+    --accent: #9E2A2B;
+    --accent-soft: #F9ECEC;
+    --teal: #164E63;
+    --teal-soft: #E9F2F5;
+    --line: #D4DCE3;
+    --radius: 8px;
+    --display: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+    --body: "Source Sans 3", system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: #fff; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  code { font-family: var(--mono); font-size: 0.88em; background: #EEF2F5; padding: 1px 5px; border-radius: 4px; }
+
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 32px 20px 64px; }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  h1 {
+    font-family: var(--display);
+    font-size: clamp(22px, 3vw, 28px);
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  .sub { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* 3-member selector */
+  .members {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 22px 0 18px;
+  }
+  .member-btn {
+    text-align: left;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    cursor: pointer;
+    color: var(--ink);
+    font-family: var(--body);
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .member-btn:hover { border-color: var(--teal); }
+  .member-btn.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .m-name {
+    font-family: var(--display);
+    font-size: 17px;
+    font-weight: 800;
+    display: block;
+    margin-bottom: 3px;
+  }
+  .m-meta {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .member-btn.active .m-meta { color: #C6D3DF; }
+
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .search {
+    flex: 1;
+    min-width: 220px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    font-family: var(--body);
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+  .btn-flat {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: var(--body);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-flat:hover { background: #EDF1F5; }
+
+  /* Feature list */
+  .list {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  details.item { border-bottom: 1px solid var(--line); }
+  details.item:last-child { border-bottom: none; }
+  details.item summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 15px 18px;
+    display: grid;
+    grid-template-columns: 48px 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+  details.item summary::-webkit-details-marker { display: none; }
+  details.item summary:hover { background: #F8FAFC; }
+  details.item[open] summary { background: #F1F4F7; border-bottom: 1px solid var(--line); }
+
+  .fid {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .ftitle {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15.5px;
+  }
+  .fpts {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--teal);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .body { padding: 16px 18px 20px; }
+
+  /* Highlighted "Code nằm ở đâu, đoạn nào?" block */
+  .where-box {
+    background: var(--teal-soft);
+    border-left: 4px solid var(--teal);
+    border-radius: 0 6px 6px 0;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .where-q {
+    font-family: var(--display);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--teal);
+    margin: 0 0 8px;
+  }
+  .loc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0;
+    border-top: 1px solid rgba(22, 78, 99, 0.14);
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .loc-row:first-of-type { border-top: none; }
+  .loc-path {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .loc-note { color: var(--muted); flex: 1; min-width: 180px; }
+  .copy-btn {
+    background: #FFFFFF;
+    color: var(--teal);
+    border: 1px solid #B6CDD6;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { background: var(--teal); color: #fff; border-color: var(--teal); }
+
+  .qa-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+  }
+  .qa-row {
+    padding: 9px 0;
+    border-top: 1px solid #EAEEF2;
+    font-size: 14px;
+  }
+  .qa-k {
+    font-family: var(--display);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    margin-bottom: 2px;
+  }
+  .qa-row.warn .qa-k { color: var(--accent); }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+
+  @media (max-width: 760px) {
+    .members, .qa-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>IT4062 · Nhóm 8 — Chức năng &amp; vị trí mã nguồn</h1>
+    <div class="sub">Chọn 1 trong 3 thành viên · 22 tính năng · 38 điểm</div>
+  </header>
+
+  <div class="members" role="tablist" aria-label="Chọn thành viên">
+    <button class="member-btn active" type="button" role="tab" data-member="Nguyễn Chiêu Văn">
+      <span class="m-name">Nguyễn Chiêu Văn</span>
+      <span class="m-meta">20215163 · 7 chức năng · 14 điểm</span>
+    </button>
+    <button class="member-btn" type="button" role="tab" data-member="Lê Kim Phú">
+      <span class="m-name">Lê Kim Phú</span>
+      <span class="m-meta">20235808 · 8 chức năng · 13 điểm</span>
+    </button>
+    <button class="member-btn" type="button" role="tab" data-member="Nguyễn Trung Kiên">
+      <span class="m-name">Nguyễn Trung Kiên</span>
+      <span class="m-meta">20235759 · 7 chức năng · 11 điểm</span>
+    </button>
+  </div>
+
+  <div class="toolbar">
+    <input class="search" id="search" type="search" placeholder="Lọc chức năng, file (vd: session.c), hàm hoặc từ khóa...">
+    <button class="btn-flat" id="toggle-all" type="button">Thu gọn hết</button>
+  </div>
+
+  <div class="list" id="list"></div>
+</div>
+
+<script>
+const ITEMS = [
+  // ---- Nguyễn Chiêu Văn (7 chức năng, 14 điểm) ----
+  {
+    id: 3, owner: 'Nguyễn Chiêu Văn', pts: 2,
+    name: 'Đăng ký và quản lý tài khoản',
+    locs: [
+      { path: 'src/auth.c:98-130', note: 'handle_register() — validate username 3–20 ký tự, password ≥ 6, sinh salt 16-hex, lưu DB' },
+      { path: 'src/common.c:284-309', note: 'hash_password() (SHA-256 + salt) và secure_equals() (so sánh thời gian không đổi)' },
+      { path: 'src/db.c:14-25', note: 'ADMIN_PASSWORD_FALLBACK và lược đồ bảng users (UNIQUE username)' }
+    ],
+    qa: {
+      flow: 'REGISTER → kiểm tra định dạng → sinh salt ngẫu nhiên 16-hex → băm SHA-256(salt+password) → INSERT users(role=user).',
+      why: 'Không lưu mật khẩu rõ; mỗi user một salt riêng chặn rainbow table; secure_equals quét đủ byte tránh timing leak.',
+      err: 'Sai định dạng trả ERR|BAD_ARGS; trùng tên trả ERR|USER_EXISTS.',
+      hard: 'Phiên bản admin seed từ biến môi trường ADMIN_PASSWORD (mặc định admin123 khi chạy dev).'
+    }
+  },
+  {
+    id: 4, owner: 'Nguyễn Chiêu Văn', pts: 2,
+    name: 'Đăng nhập và quản lý phiên',
+    locs: [
+      { path: 'src/auth.c:18-65', note: 'Bảng g_fail_table[64] và login_locked_secs() — khóa 60s sau 5 lần sai' },
+      { path: 'src/auth.c:131-173', note: 'handle_login() (DUMMY_SALT, cấp token 32-hex) và handle_logout()' },
+      { path: 'src/session.c:212-270', note: 'session_login() và session_attach() (đá socket cũ, clear_identity, generation++)' },
+      { path: 'src/server.c:30', note: 'AUTH_DEADLINE_SEC = 60s cho kết nối chưa đăng nhập' }
+    ],
+    qa: {
+      flow: 'LOGIN → check lockout → băm SHA-256 (hoặc DUMMY_SALT nếu user lạ) → secure_equals → cấp token 32-hex.',
+      why: 'Bearer token cho phép F5 web không mất phiên; kick socket cũ bảo đảm 1 tài khoản không giữ 2 phiên sống.',
+      err: 'Sai 5 lần liên tiếp trả ERR|LOCKED (chờ 60s). LOGOUT thu hồi token cũ.',
+      hard: 'Phải gọi clear_identity() trước shutdown(SHUT_RDWR) socket cũ để không bắn EVT|ROOM_CLOSED nhầm khi F5 nhanh.'
+    }
+  },
+  {
+    id: 5, owner: 'Nguyễn Chiêu Văn', pts: 1,
+    name: 'Kiểm soát quyền truy cập',
+    locs: [
+      { path: 'src/protocol.c:142-163', note: 'examinee_only() chặn admin 6 lệnh thi; check_access() kiểm tra token, role, số tham số' },
+      { path: 'src/stats.c:17-22', note: 'HISTORY|...|ALL chỉ cho phép role = admin' },
+      { path: 'src/stats.c:38-44', note: 'HISTORY_DETAIL chỉ cho chủ bài, chủ phòng (giám thị) hoặc admin khi phòng FINISHED' }
+    ],
+    qa: {
+      flow: 'Mọi lệnh đi qua check_access() trước khi vào handler: xác thực → admin_only → examinee_only → min/max args.',
+      why: 'Chặn tập trung 1 nơi (fail-closed) tránh sót lệnh; tách admin thuần quản lý không được làm bài.',
+      err: 'Thiếu/sai token trả NOT_AUTHENTICATED; sai quyền trả FORBIDDEN; phòng chưa xong trả BAD_STATE.',
+      hard: '6 lệnh cấm admin: JOIN, PRACTICE, RESUME, ANSWER, SUBMIT, PRACTICE_SUBMIT.'
+    }
+  },
+  {
+    id: 9, owner: 'Nguyễn Chiêu Văn', pts: 2,
+    name: 'Tham gia vào phòng thi',
+    locs: [
+      { path: 'src/room.c:89-125', note: 'room_broadcast() và xử lý rời/hủy phòng khi chủ thoát lúc WAITING' },
+      { path: 'src/room.c:255-283', note: 'handle_join() (≤50 thí sinh, trả OK|JOINED kèm member list, đẩy EVT|MEMBER_JOINED) và handle_leave_room()' },
+      { path: 'src/db_room.c:113', note: 'db_user_busy_room() chặn vào phòng khác khi đang có phòng/bài dở' }
+    ],
+    qa: {
+      flow: 'JOIN kiểm tra WAITING, dưới 50 người, không bận → thêm attempt → xếp EVT|MEMBER_JOINED vào outbox → trả OK|JOINED.',
+      why: 'Gửi sẵn member list trong OK|JOINED tránh client gọi thêm 1 lệnh; EVT đẩy giúp phòng chờ cập nhật tức thì.',
+      err: 'Phòng đang chạy trả ROOM_STARTED; đủ 50 người trả ROOM_FULL; bận phòng trả BAD_STATE.',
+      hard: 'Chủ phòng rớt mạng lúc WAITING → phát EVT|ROOM_CLOSED; lúc RUNNING bài thi vẫn chạy tiếp.'
+    }
+  },
+  {
+    id: 17, owner: 'Nguyễn Chiêu Văn', pts: 3,
+    name: 'Giao diện đồ họa (React 18 + PyQt5)',
+    locs: [
+      { path: 'web/client/src/pages/', note: '11 trang React 18 (Login, Dashboard, Lobby, Waiting, Exam, Result, History, Monitor, Admin, AdminDashboard, Demo)' },
+      { path: 'gui/main.py', note: 'Cửa sổ chính PyQt5 dùng QStackedWidget điều hướng 9 màn hình' },
+      { path: 'gui/net.py', note: 'NetThread (QThread) + hàng đợi FIFO pending_cmds tách I/O khỏi UI thread' },
+      { path: 'gui/screens/login.py', note: 'Màn hình đăng nhập PyQt5 (lưu ý nút ẩn/hiện mật khẩu bị hẹp trên Linux noVNC)' }
+    ],
+    qa: {
+      flow: 'Cả hai client dùng chung 1 giao thức và cùng hàng đợi FIFO ghép cặp request–response.',
+      why: 'Web chạy mọi trình duyệt không cần cài; PyQt5 chứng minh kết nối TCP thuần qua noVNC :6080.',
+      err: 'ERR|NOT_AUTHENTICATED tự xóa phiên và đưa về trang Login.',
+      hard: 'Lưu ý bug thực tế khi demo: nút ẩn/hiện mật khẩu PyQt5 trên Linux bị cắt chữ "liệi".'
+    }
+  },
+  {
+    id: 19, owner: 'Nguyễn Chiêu Văn', pts: 2,
+    name: 'Kiến trúc web realtime (WS Gateway)',
+    locs: [
+      { path: 'web/gateway/server.mjs:1-150', note: 'HTTP static + /api/health + cầu nối WS ↔ khung 4 byte TCP (MAX_FRAME = 262144)' },
+      { path: 'web/client/src/net.js:1-85', note: 'NetClient dùng hàng đợi FIFO chung _reqq, tách EVT|*, auto-reconnect' },
+      { path: 'web/client/src/store.js', note: 'Zustand persist token vào localStorage để F5 không mất đăng nhập' }
+    ],
+    qa: {
+      flow: 'React → _reqq FIFO → WS text → server.mjs thêm 4B BE → TCP ./server → cắt khung trả WS → tách EVT|* và reply đầu hàng.',
+      why: 'Trình duyệt không mở TCP thô được; bridge giữ nguyên 100% server C không cần viết HTTP server.',
+      err: 'Frame vượt MAX_FRAME bị đóng; rớt WS tự lên lịch kết nối lại và refetch.',
+      hard: 'Trước đây mỗi trang giữ queue riêng nên đổi trang nhanh bị lệch reply → gom về 1 FIFO chung trong net.js.'
+    }
+  },
+  {
+    id: 21, owner: 'Nguyễn Chiêu Văn', pts: 2,
+    name: 'Admin thuần quản lý & dashboard giám sát',
+    locs: [
+      { path: 'src/protocol.c:143-160', note: 'examinee_only() tách admin khỏi người thi' },
+      { path: 'web/client/src/pages/AdminDashboard.jsx', note: 'KPI 175 câu hỏi, phòng hoạt động, bài nộp, phân bố độ khó & chủ đề' },
+      { path: 'web/client/src/pages/Monitor.jsx', note: 'Giám sát phòng thi realtime theo EVT|SUBMITTED và nút kết thúc sớm END_ROOM' },
+      { path: 'src/question.c:114-139', note: 'handle_edit_question() sửa câu gốc không ảnh hưởng đề đã snapshot' }
+    ],
+    qa: {
+      flow: 'Admin đăng nhập gọi STATS|ALL + HISTORY|all|ALL + LIST_ROOMS + LIST_QUESTIONS; vào phòng RUNNING mở Monitor.',
+      why: 'Tách trách nhiệm giám sát và dự thi để bảo vệ tính khách quan của kỳ thi.',
+      err: 'Admin gọi nhầm lệnh thi trả FORBIDDEN; kết thúc phòng đã xong trả BAD_STATE.',
+      hard: 'Lưu ý bug thực tế: vào thẳng /admin trên web đang tự gọi RESUME|token|0 gây toast đỏ FORBIDDEN.'
+    }
+  },
+
+  // ---- Lê Kim Phú (8 chức năng, 13 điểm) ----
+  {
+    id: 1, owner: 'Lê Kim Phú', pts: 1,
+    name: 'Xử lý truyền dòng (kết nối đồng thời)',
+    locs: [
+      { path: 'src/common.c:30-95', note: 'write_n_bytes(), read_n_bytes(), send_frame(), recv_frame() (4-byte BE)' },
+      { path: 'src/session.h:11-31', note: 'MAX_CLIENTS = 500 và cấu trúc session_t' },
+      { path: 'src/server.c:161, 203, 255', note: 'stack 1MB, accept_loop(), mallopt(M_ARENA_MAX, 2)' }
+    ],
+    qa: {
+      flow: 'accept_loop nhận fd → session_reserve giữ 1 trong 500 slot → tạo worker lặp recv_frame và gửi reply.',
+      why: 'TCP không có ranh giới gói tin; 4-byte length-prefix chống xé gói/dính gói tuyệt đối.',
+      err: 'Hết 500 slot trả ERR|INTERNAL; lặp lại khi read_n_bytes gặp EINTR.',
+      hard: '500 luồng mặc định tốn ~4,5 GB bộ nhớ ảo → giảm stack còn 1 MB và giới hạn 2 arena glibc còn ~589 MB ảo / ~23 MB thật.'
+    }
+  },
+  {
+    id: 2, owner: 'Lê Kim Phú', pts: 2,
+    name: 'Cài đặt cơ chế vào/ra socket trên server',
+    locs: [
+      { path: 'src/common.c:189-245', note: 'sb_append_escaped(), unescape_inplace(), split_fields() (tối đa 32 trường)' },
+      { path: 'src/protocol.c:25-191', note: 'Mảng COMMANDS[27], g_core_lock, outbox_push(64), outbox_flush()' },
+      { path: 'src/server.c:26-31', note: 'SEND_TIMEOUT_SEC = 5, RECV_TIMEOUT_SEC = 15, DEFAULT_MAX_CONN_PER_IP = 8' }
+    ],
+    qa: {
+      flow: 'recv_frame → kiểm tra 0 < len ≤ 8192 → split_fields → check_access → unescape → core_lock → handler + outbox → unlock → flush.',
+      why: 'Payload text UTF-8 dễ test và đọc log; flush outbox ngoài core_lock tránh client mạng chậm làm đứng server.',
+      err: 'Khung vượt 8192 B trả ERR|LINE_TOO_LONG và đóng socket; bỏ qua SIGPIPE chuyển thành EPIPE.',
+      hard: 'Tách riêng send_lock từng phiên để response và EVT đẩy không bao giờ chen byte.'
+    }
+  },
+  {
+    id: 12, owner: 'Lê Kim Phú', pts: 2,
+    name: 'Nộp bài và chấm điểm',
+    locs: [
+      { path: 'src/exam.c:48-70', note: 'Phát EVT|RESULT và EVT|ROOM_FINISHED khi phòng kết thúc' },
+      { path: 'src/exam.c:160-212', note: 'handle_submit() và handle_end_room() (chấm & auto-submit bài IN_PROGRESS)' },
+      { path: 'src/exam.c:270-287', note: 'exam_ticker_start() quét phòng hết giờ mỗi giây' },
+      { path: 'src/db_exam.c:77', note: 'Câu UPDATE chấm điểm COUNT trực tiếp từ room_questions' }
+    ],
+    qa: {
+      flow: 'SUBMIT chấm SQL từ snapshot, đẩy EVT|SUBMITTED. Nộp hết, END_ROOM hoặc exam_ticker hết giờ → khóa phòng + đẩy EVT|RESULT.',
+      why: 'Chấm trong 1 câu SQL từ snapshot room_questions tránh lệch điểm khi câu hỏi gốc thay đổi.',
+      err: 'Nộp lần 2 trả ERR|ALREADY_SUBMITTED.',
+      hard: 'Đồng bộ giữa worker thread và exam_ticker đều đi qua g_core_lock nên không bị chấm đúp.'
+    }
+  },
+  {
+    id: 13, owner: 'Lê Kim Phú', pts: 1,
+    name: 'Xem kết quả thi của các phòng thi',
+    locs: [
+      { path: 'src/exam.c:213-250', note: 'handle_room_result() trả bảng xếp hạng rank:username:score:submit_ts:att_id' },
+      { path: 'src/stats.c:26-46', note: 'handle_history_detail() kiểm tra quyền chủ bài/chủ phòng/admin và trạng thái FINISHED' },
+      { path: 'src/db_stats.c:52', note: 'LEFT JOIN room_questions với attempt_answers lấy đáp án đúng và giải thích' }
+    ],
+    qa: {
+      flow: 'Phòng FINISHED → ROOM_RESULT lấy xếp hạng → bấm từng người gọi HISTORY_DETAIL xem đúng/sai từng câu.',
+      why: 'Đặt att_id ở cuối để tương thích ngược client cũ đọc 4 trường đầu.',
+      err: 'Xem chi tiết khi phòng đang chạy trả ERR|BAD_STATE (chống lộ đáp án sớm).',
+      hard: 'Bằng điểm thì bài nộp sớm thắng; bài auto-submit xếp sau bài nộp tự nguyện cùng điểm.'
+    }
+  },
+  {
+    id: 14, owner: 'Lê Kim Phú', pts: 1,
+    name: 'Ghi log hoạt động',
+    locs: [
+      { path: 'src/common.c:311-348', note: 'log_open() (fopen append), log_close(), log_msg() có g_log_lock' },
+      { path: 'src/protocol.c:165-175', note: 'log_request() che mật khẩu REGISTER/LOGIN thành pass=***' }
+    ],
+    qa: {
+      flow: 'Format timestamp + level + message → khóa g_log_lock → ghi stdout và file kèm fflush.',
+      why: 'Mutex ngăn nhiều luồng ghi đan xen xé dòng log; che pass=*** chống lộ mật khẩu.',
+      err: 'Nếu không mở được file log thì server vẫn chạy và in stdout bình thường.',
+      hard: 'CẦN NÓI THẬT: src/common.c:315 chỉ fopen("a"), CHƯA cài đặt xoay vòng log tự động.'
+    }
+  },
+  {
+    id: 16, owner: 'Lê Kim Phú', pts: 2,
+    name: 'Lưu trữ thông tin bài thi & đồ thị',
+    locs: [
+      { path: 'src/db.c:20-58', note: 'SCHEMA_SQL gồm 7 bảng (meta + 6 bảng nghiệp vụ), CHECK constraints, index' },
+      { path: 'src/stats.c:10-72', note: 'handle_history() và handle_stats() (trả avg_x100 số nguyên)' },
+      { path: 'src/db_stats.c:10-60', note: 'ANSWER_JOIN dùng LEFT JOIN để câu bỏ trống vẫn tính vào mẫu số' }
+    ],
+    qa: {
+      flow: 'SQLite WAL lưu bền vững trong volume /data/exam.db; client nhận STATS rồi vẽ Chart.js / matplotlib.',
+      why: 'Trả avg_x100 (số nguyên) tránh sai số dấu phẩy động khi truyền text.',
+      err: 'Filter sai trả BAD_ARGS; user thường gọi ALL trả FORBIDDEN.',
+      hard: 'Từng dùng INNER JOIN làm sót câu chưa trả lời khỏi tổng số câu → đổi sang LEFT JOIN.'
+    }
+  },
+  {
+    id: 18, owner: 'Lê Kim Phú', pts: 2,
+    name: 'Khôi phục phiên & bài thi (RESUME)',
+    locs: [
+      { path: 'src/practice.c:80-107', note: 'handle_resume() — rid=0 tự tìm phòng RUNNING duy nhất của user, trả ans_mask' },
+      { path: 'src/session.c:237-268', note: 'session_attach() gắn socket mới vào danh tính cũ' }
+    ],
+    qa: {
+      flow: 'F5/rớt mạng → socket mới mang token → session_attach → RESUME|token|0 → nhận đề, remaining_sec và ans_mask.',
+      why: 'rid=0 giúp client web không cần nhớ room_id sau khi tải lại trang.',
+      err: 'Hết giờ trả EXAM_ENDED; không có bài dở trả NOTFOUND/BAD_STATE.',
+      hard: 'Đã kiểm chứng live trên Docker: RESUME trả đúng ans_mask=100 sau khi ngắt kết nối.'
+    }
+  },
+  {
+    id: 22, owner: 'Lê Kim Phú', pts: 2,
+    name: 'Hạ tầng triển khai Docker & kiểm thử',
+    locs: [
+      { path: 'Dockerfile.server', note: 'Multi-stage build chạy make release && make test (5 unit test C), user non-root quiz' },
+      { path: 'docker-compose.yml', note: '3 container (server, web, client-gui), ulimit nofile=4096, MAX_CONN_PER_IP=0 cho demo' },
+      { path: 'tools/load_test.py', note: 'Đo tải 500 user login, 500 user practice, 50 user room (p50/p95/max)' },
+      { path: 'tests/integration/', note: '130 hàm test socket-level trong 12 file' }
+    ],
+    qa: {
+      flow: 'docker compose up -d --build dựng server, web, noVNC; volume c_quiz_db giữ DB qua restart.',
+      why: 'Build chặn luôn nếu 1 trong 5 unit test C hỏng; dev đặt MAX_CONN_PER_IP=0 vì NAT Docker gộp chung 1 IP.',
+      err: 'Phát hiện lỗi thật ngày 27/12: volume c_quiz_db quyền root gây crash-loop cho user quiz → chown -R quiz:quiz /data.',
+      hard: 'Kết quả đo tải 27/12: 500/500 login p95 258,7ms; 500/500 practice trả lời p95 490,1ms; 50/50 phòng thi trả lời p95 2,6ms.'
+    }
+  },
+
+  // ---- Nguyễn Trung Kiên (7 chức năng, 11 điểm) ----
+  {
+    id: 6, owner: 'Nguyễn Trung Kiên', pts: 1,
+    name: 'Tham gia chế độ luyện tập',
+    locs: [
+      { path: 'src/practice.c:45-78', note: 'create_practice_tx() (rollback nếu lỗi) và handle_practice() tạo phòng ẩn is_practice=1' },
+      { path: 'src/db_room.c:113', note: 'db_user_busy_room() chặn luyện tập khi đang có phòng/bài dở' }
+    ],
+    qa: {
+      flow: 'PRACTICE → check busy-room & đủ câu → giao dịch tạo phòng ẩn + attempt + snapshot → trả đề ngay.',
+      why: 'Tái dùng bảng rooms/attempts và logic chấm/lịch sử chung với thi phòng.',
+      err: 'Admin gọi trả FORBIDDEN; thiếu câu trả NOT_ENOUGH_QUESTIONS; bận phòng trả BAD_STATE.',
+      hard: 'Gom cả tạo phòng + attempt + snapshot vào 1 transaction để lỗi giữa chừng không tạo phòng rác.'
+    }
+  },
+  {
+    id: 7, owner: 'Nguyễn Trung Kiên', pts: 2,
+    name: 'Tạo phòng thi',
+    locs: [
+      { path: 'src/room.c:10-73', note: 'utf8_length(), parse_exam_mix() (mixed hoặc easy:a,medium:b,hard:c), exam_mix_available()' },
+      { path: 'src/room.c:169-189', note: 'handle_create_room() (1–100 câu, 60–14400s, chủ phòng không tự thành thí sinh)' },
+      { path: 'src/exam.c:97-105', note: 'start_room_tx() snapshot đề bất biến vào room_questions khi START_ROOM' }
+    ],
+    qa: {
+      flow: 'CREATE_ROOM validate thông số → check bận phòng & đủ câu → tạo rooms(WAITING) không tạo attempt cho chủ.',
+      why: 'Snapshot ở START_ROOM cách ly hoàn toàn khỏi sửa/xóa ngân hàng câu hỏi về sau.',
+      err: 'Sai tổng tỷ lệ độ khó trả BAD_ARGS; thiếu câu trả NOT_ENOUGH_QUESTIONS.',
+      hard: 'Dùng utf8_length() thay strlen() để đếm đúng số ký tự tiếng Việt.'
+    }
+  },
+  {
+    id: 8, owner: 'Nguyễn Trung Kiên', pts: 1,
+    name: 'Xem danh sách phòng thi',
+    locs: [
+      { path: 'src/room.c:191-231', note: 'handle_list_rooms() lọc ALL/WAITING/RUNNING/FINISHED và lọc theo owner' },
+      { path: 'src/db_room.c', note: 'Truy vấn bỏ is_practice=1, ưu tiên phòng hoạt động và mới nhất lên đầu' }
+    ],
+    qa: {
+      flow: 'LIST_ROOMS kiểm tra filter → truy vấn bảng rooms (ẩn phòng luyện tập) → trả danh sách.',
+      why: 'Sắp phòng đang mở + mới nhất lên đầu để phòng vừa tạo không bị phòng cũ che khuất.',
+      err: 'Filter lạ trả ERR|BAD_ARGS; danh sách rỗng trả OK.',
+      hard: 'Dùng chung cho cả lọc sảnh (Lobby) lẫn mục "Phòng do tôi tạo" trong lịch sử.'
+    }
+  },
+  {
+    id: 10, owner: 'Nguyễn Trung Kiên', pts: 1,
+    name: 'Bắt đầu bài thi',
+    locs: [
+      { path: 'src/exam.c:97-142', note: 'start_room_tx(), announce_exam() (OK|STARTED + EVT|EXAM không đáp án), handle_start_room()' },
+      { path: 'src/exam.c:270-287', note: 'exam_ticker_start() chạy nền quét phòng hết hạn mỗi giây' }
+    ],
+    qa: {
+      flow: 'START_ROOM check owner + WAITING + ≥1 thí sinh → snapshot đề + set start_ts + RUNNING → đẩy EVT|EXAM.',
+      why: 'Cả phòng nhận cùng một đề tại cùng một thời điểm; GET_QUESTIONS làm fallback.',
+      err: 'Không phải owner trả FORBIDDEN; chưa có thí sinh trả BAD_STATE.',
+      hard: 'CẦN NÓI THẬT: Mã nguồn KHÔNG có EVT|TICK (dù Excel có ghi) — client tự đếm từ start_ts và duration.'
+    }
+  },
+  {
+    id: 11, owner: 'Nguyễn Trung Kiên', pts: 1,
+    name: 'Thay đổi phương án trả lời trước đó',
+    locs: [
+      { path: 'src/exam.c:143-159', note: 'handle_answer() kiểm tra active và ghi đè theo (att_id, qidx)' },
+      { path: 'src/db_exam.c', note: 'INSERT OR REPLACE vào attempt_answers' }
+    ],
+    qa: {
+      flow: 'ANSWER|token|rid|qidx|opt → check còn giờ & chưa nộp → INSERT OR REPLACE khóa (att_id, qidx) → trả OK.',
+      why: 'Idempotent (last-write-wins): đổi đáp án hoặc gửi lặp nhiều lần đều an toàn.',
+      err: 'Sai chỉ số câu/đáp án trả BAD_ARGS; đã nộp trả ALREADY_SUBMITTED; hết giờ trả EXAM_ENDED.',
+      hard: 'Lưu thẳng xuống SQLite mỗi lần bấm nên mất mạng không mất bài làm.'
+    }
+  },
+  {
+    id: 15, owner: 'Nguyễn Trung Kiên', pts: 3,
+    name: 'Phân loại câu hỏi theo độ khó & chủ đề',
+    locs: [
+      { path: 'src/question.c:20-73', note: 'question_validate() và question_parse_csv_line() (dấu ; escape %3B)' },
+      { path: 'src/question.c:75-198', note: 'TOPICS, LIST/ADD/EDIT/DEL_QUESTION, IMPORT_CSV' },
+      { path: 'src/db.c:26-33', note: 'CHECK constraint và index (difficulty, topic) trên bảng questions' }
+    ],
+    qa: {
+      flow: 'TOPICS trả danh sách chủ đề động kèm số câu; Admin CRUD và nhập CSV hàng loạt (bỏ qua dòng lỗi).',
+      why: 'Index ghép tăng tốc lọc khi trộn đề; %3B cho phép nội dung chứa dấu chấm phẩy.',
+      err: 'Sai trường trả BAD_ARGS; không thấy qid trả NOTFOUND; user thường bị chặn FORBIDDEN.',
+      hard: 'Hạn chế: IMPORT_CSV đang đọc đường dẫn trên máy server chứ chưa upload file qua socket.'
+    }
+  },
+  {
+    id: 20, owner: 'Nguyễn Trung Kiên', pts: 2,
+    name: 'Giám thị xem kết quả phòng mình tạo',
+    locs: [
+      { path: 'src/room.c:233-253', note: 'handle_room_info() trả metadata + start_ts + danh sách thành viên' },
+      { path: 'src/stats.c:38-44', note: 'Mở quyền HISTORY_DETAIL cho room_owner (giám thị)' },
+      { path: 'src/exam.c:213-250', note: 'ROOM_RESULT bổ sung trường att_id ở cuối' }
+    ],
+    qa: {
+      flow: 'LIST_ROOMS lọc owner → ROOM_INFO khôi phục Monitor khi F5 → ROOM_RESULT lấy att_id → HISTORY_DETAIL xem bài thí sinh.',
+      why: 'Khớp nghiệp vụ chủ phòng là giám thị mà không cần cấp quyền admin.',
+      err: 'Người ngoài không thuộc phòng bị chặn FORBIDDEN.',
+      hard: 'Thêm att_id ở cuối giúp client cũ đọc 4 trường đầu vẫn tương thích ngược.'
+    }
+  }
+];
+
+let activeMember = 'Nguyễn Chiêu Văn';
+let openAll = true;
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function render() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const rows = ITEMS.filter(d => {
+    if (d.owner !== activeMember) return false;
+    if (!q) return true;
+    const hay = [d.name, ...d.locs.map(l => l.path + ' ' + l.note), ...Object.values(d.qa)].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  const el = document.getElementById('list');
+  if (!rows.length) {
+    el.innerHTML = '<div class="empty">Không có chức năng nào khớp từ khóa.</div>';
+    return;
+  }
+
+  el.innerHTML = rows.map(d => `
+    <details class="item" ${openAll ? 'open' : ''}>
+      <summary>
+        <span class="fid">#${String(d.id).padStart(2,'0')}</span>
+        <span class="ftitle">${esc(d.name)}</span>
+        <span class="fpts">${d.pts} điểm</span>
+      </summary>
+      <div class="body">
+        <div class="where-box">
+          <div class="where-q">Chức năng này code nằm ở đâu, đoạn nào?</div>
+          ${d.locs.map((l, i) => `
+            <div class="loc-row">
+              <span class="loc-path">${esc(l.path)}</span>
+              <span class="loc-note">${esc(l.note)}</span>
+              <button class="copy-btn" type="button" data-copy="${esc(l.path)}">Copy</button>
+            </div>
+          `).join('')}
+        </div>
+        <div class="qa-grid">
+          <div class="qa-row"><div class="qa-k">Luồng hoạt động</div><div>${esc(d.qa.flow)}</div></div>
+          <div class="qa-row"><div class="qa-k">Lý do chọn giải pháp</div><div>${esc(d.qa.why)}</div></div>
+          <div class="qa-row"><div class="qa-k">Ngoại lệ &amp; xử lý lỗi</div><div>${esc(d.qa.err)}</div></div>
+          <div class="qa-row ${d.id===10||d.id===14||d.id===17||d.id===21||d.id===22?'warn':''}"><div class="qa-k">Khó khăn / Lưu ý khi trình bày</div><div>${esc(d.qa.hard)}</div></div>
+        </div>
+      </div>
+    </details>
+  `).join('');
+
+  el.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.textContent = 'Đã copy';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1000);
+      } catch {
+        btn.textContent = 'Lỗi copy';
+      }
+    });
+  });
+}
+
+document.querySelectorAll('.member-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.member-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeMember = btn.dataset.member;
+    render();
+  });
+});
+
+document.getElementById('search').addEventListener('input', render);
+document.getElementById('toggle-all').addEventListener('click', e => {
+  openAll = !openAll;
+  e.target.textContent = openAll ? 'Thu gọn hết' : 'Mở hết';
+  document.querySelectorAll('details.item').forEach(el => { el.open = openAll; });
+});
+
+render();
+</script>
+</body>
+</html>

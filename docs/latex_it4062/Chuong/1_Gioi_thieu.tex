@@ -1,0 +1,60 @@
+\section{Bối cảnh và lý do chọn đề tài}
+
+Trong đào tạo đại học, hình thức kiểm tra trắc nghiệm trên máy tính giúp chấm điểm nhanh và thống nhất thang đo cho nhiều lớp học phần thi cùng ca. Bài toán kỹ thuật cốt lõi nằm ở tầng mạng: nhiều thí sinh cùng kết nối đồng thời, nhận đề tại cùng thời điểm, đổi đáp án liên tục, dễ gặp sự cố rớt kết nối hoặc tải lại trình duyệt giữa giờ và phải ngăn chặn tuyệt đối việc lộ đáp án hoặc sửa đề đang thi.
+
+Đề tài IT4062 hướng tới việc tự xây dựng toàn bộ giao thức tầng ứng dụng trên nền TCP \cite{rfc9293} bằng ngôn ngữ C11 và socket POSIX \cite{posix_socket}, thay vì phụ thuộc vào HTTP framework hoặc dịch vụ thời gian thực đóng gói sẵn. Cách tiếp cận này giúp nhóm trực tiếp giải quyết các bài toán thực tế gồm đóng khung dòng byte, đồng bộ đa luồng, giao dịch cơ sở dữ liệu bền vững và cầu nối WebSocket cho trình duyệt.
+
+\section{Mục tiêu và phạm vi đề tài}
+
+Hệ thống phục vụ hai chế độ chính: \textbf{thi theo phòng} (1--50 thí sinh kèm một chủ phòng đóng vai trò giám thị, phát đề đồng loạt, xếp hạng theo điểm và thời gian nộp) và \textbf{luyện tập cá nhân} (phòng ẩn một người, chấm ngay, không xếp hạng). Bảng~\ref{tab:modes} đối chiếu hai chế độ và Bảng~\ref{tab:params} liệt kê các hằng số giới hạn thật trong mã nguồn.
+
+\begin{table}[H]
+\centering
+\caption{So sánh hai chế độ làm bài}\label{tab:modes}
+\begin{tabularx}{\textwidth}{L{3.6cm} Y Y}
+\toprule
+\textbf{Tiêu chí} & \textbf{Thi theo phòng} & \textbf{Luyện tập cá nhân} \\
+\midrule
+Số người tham gia & 1--50 thí sinh kèm giám thị & 1 thí sinh \\
+Khởi tạo đề & Chủ phòng (\code{CREATE\_ROOM}) & Chính thí sinh (\code{PRACTICE}) \\
+Thời điểm bắt đầu & Khi gửi \code{START\_ROOM} & Ngay sau khi tạo \\
+Hiển thị tại sảnh & Có (\code{WAITING/RUNNING/FINISHED}) & Không (\code{is\_practice = 1}) \\
+Bảng xếp hạng & Có (\code{EVT|RESULT}) & Không \\
+Lưu lịch sử & Có (\code{mode = room}) & Có (\code{mode = practice}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Các giới hạn thiết kế trong mã nguồn server}\label{tab:params}
+\begin{tabularx}{\textwidth}{L{4.8cm} Y Y}
+\toprule
+\textbf{Tham số} & \textbf{Giá trị} & \textbf{Vị trí trong mã nguồn} \\
+\midrule
+Số phiên đồng thời tối đa & 500 phiên (đổi được khi build) & \code{MAX\_CLIENTS} (\code{session.h}) \\
+Sức chứa một phòng thi & 50 thí sinh (không tính giám thị) & \code{MAX\_PARTICIPANTS} (\code{room.h}) \\
+Số câu mỗi đề / thời lượng & 1--100 câu / 60--14400 giây & \code{handle\_create\_room} (\code{room.c}) \\
+Kích thước khung nhận / gửi & 8192 B / 262144 B & \code{MAX\_PAYLOAD}, \code{MAX\_SEND\_PAYLOAD} \\
+Timeout nhận / gửi / login & 15 s / 5 s / 60 s & \code{server.c:26-30} \\
+Giới hạn kết nối mỗi IP & 8 (prod), 0 (demo Docker) & \code{MAX\_CONN\_PER\_IP} \\
+Khóa đăng nhập sai & 5 lần sai $\rightarrow$ khóa 60 s & \code{LOGIN\_MAX\_FAILS}, \code{LOGIN\_LOCK\_SEC} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Đối tượng sử dụng và phương pháp thực hiện}
+
+Đối tượng gồm bốn nhóm: \textbf{Khách} (chưa đăng nhập), \textbf{Thí sinh} (\code{role = user}), \textbf{Chủ phòng/Giám thị} (\code{owner\_id} phòng) và \textbf{Quản trị viên} (\code{role = admin}). Phương pháp thực hiện đi từ đặc tả 22 tính năng và sơ đồ Use Case, thiết kế giao thức và luồng xử lý trước khi lập trình C11, xây dựng giao diện Web React 18 qua cổng WebSocket Node.js, rồi kiểm chứng tự động ở ba mức: unit test C, integration/demo socket Python và đo tải 500 kết nối trên Docker Compose.
+
+\section{Cấu trúc báo cáo}
+
+Báo cáo tuân theo đúng sáu chương chuẩn:
+\begin{itemize}
+  \item \textbf{Chương 1 -- Giới thiệu đề tài:} bối cảnh, mục tiêu, phạm vi và giới hạn quy mô.
+  \item \textbf{Chương 2 -- Khảo sát và phân tích yêu cầu:} phân tích giải pháp, phân quyền, 22 tính năng, sơ đồ Use Case và 12 bảng đặc tả \code{UC-01}--\code{UC-12}.
+  \item \textbf{Chương 3 -- Nền tảng lý thuyết và công nghệ sử dụng:} TCP framing, socket POSIX, pthread, SQLite WAL, SHA-256, WebSocket, React 18 và Docker.
+  \item \textbf{Chương 4 -- Phân tích thiết kế, triển khai và đánh giá hệ thống:} kiến trúc, giao thức, CSDL, các sơ đồ luồng, giao diện thực tế, triển khai Docker và kết quả kiểm thử/đo tải.
+  \item \textbf{Chương 5 -- Các giải pháp và đóng góp nổi bật:} điểm nhấn kỹ thuật, các lỗi thực tế phát hiện và cách xử lý, phân công 22 tính năng (38 điểm).
+  \item \textbf{Chương 6 -- Kết luận và hướng phát triển:} tổng kết, hạn chế trung thực và lộ trình nâng cấp.
+\end{itemize}

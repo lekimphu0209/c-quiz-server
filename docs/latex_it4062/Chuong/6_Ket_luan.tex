@@ -1,0 +1,47 @@
+\section{Kết quả đạt được}
+
+Nhóm đã hoàn thiện toàn bộ 22 tính năng của hệ thống thi trắc nghiệm trực tuyến từ tầng socket POSIX đến giao diện Web React 18 (Bảng~\ref{tab:done}). Cụm hai container Docker hoạt động ổn định, vượt qua unit test C lúc build, kiểm thử live 22/22 tính năng và đạt tỷ lệ thành công 100\% ở mức tải 500 người dùng đồng thời.
+
+\begin{table}[H]
+\centering
+\caption{Tổng kết mức độ hoàn thành}\label{tab:done}
+\begin{tabularx}{\textwidth}{L{4.8cm} L{2.6cm} Y}
+\toprule
+\textbf{Hạng mục} & \textbf{Trạng thái} & \textbf{Bằng chứng} \\
+\midrule
+Server C11 (27 lệnh, 7 sự kiện) & Hoàn thành & Unit test build image pass; 22/22 \code{demo\_features.py} \\
+Khôi phục phiên và bài thi & Hoàn thành & \code{RESUME rid=0} trả \code{ans\_mask} khớp live \\
+Giao diện Web React 18 & Hoàn thành & 11 trang web qua cổng WebSocket Node.js \\
+Đóng gói Docker \& đo tải 500 user & Hoàn thành & 100\% thành công, phòng 50 user p95 = 2,6\,ms \\
+Log rotation \& nhập CSV tệp lớn & Còn hạn chế & \code{log\_open} chưa xoay vòng; CSV đọc path server \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Hạn chế tồn tại}
+
+\begin{table}[H]
+\centering
+\caption{Các hạn chế kỹ thuật đã xác định}\label{tab:limits}
+\begin{tabularx}{\textwidth}{L{3.9cm} L{4.0cm} Y}
+\toprule
+\textbf{Hạn chế} & \textbf{Nguyên nhân} & \textbf{Tác động} \\
+\midrule
+Trễ p95 tăng ở 500 user & \code{g\_core\_lock} tuần tự toàn cục & Câu hỏi p95 lên 490,1\,ms khi gửi dồn \\
+Giới hạn cứng 500 slot & \code{MAX\_CLIENTS} cố định lúc build & Cần biên dịch lại khi mở rộng \\
+Chưa mã hóa đường truyền & Chạy trực tiếp trên TCP thuần & Nguy cơ nghe lén ngoài mạng LAN \\
+Băm SHA-256 một vòng & Tối giản để tự cài đặt & Yếu hơn KDF chậm nếu lộ DB \\
+Chưa xoay vòng file log & \code{src/common.c:315} chỉ \code{fopen("a")} & Tệp log tăng dần theo thời gian \\
+Phụ thuộc \code{<malloc.h>} & Gọi \code{mallopt} chỉ có trên glibc & Không biên dịch thẳng trên macOS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Hướng phát triển}
+
+\begin{enumerate}
+  \item Chia khóa theo từng phòng thi hoặc chuyển sang đa kết hợp I/O \code{epoll} kèm cấp phát phiên động để giảm độ trễ p95 khi vượt nghìn kết nối.
+  \item Bọc TLS (OpenSSL hoặc reverse proxy TLS) và nâng cấp băm mật khẩu lên Argon2id hoặc PBKDF2.
+  \item Cho phép client tải trực tiếp nội dung CSV theo từng khối qua giao thức thay vì truyền đường dẫn máy chủ.
+  \item Bổ sung log rotation theo kích thước/ngày, bọc \code{\#ifdef \_\_linux\_\_} quanh \code{mallopt} và sửa điều kiện tự gọi \code{RESUME} trên web.
+\end{enumerate}

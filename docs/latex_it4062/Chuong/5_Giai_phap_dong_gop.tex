@@ -1,0 +1,53 @@
+\section{Các giải pháp kỹ thuật nổi bật}
+
+\begin{enumerate}
+  \item \textbf{Đóng khung lai 4 byte nhị phân + UTF-8 thoát ký tự:} loại bỏ triệt để lỗi xé/dính gói TCP và chặn tràn bộ đệm trước khi đọc payload (\code{FRAME\_TOO\_LONG} khi vượt 8192 B), trong khi vẫn giữ log đọc được trực tiếp.
+  \item \textbf{Tách vùng tới hạn khỏi I/O mạng bằng \code{outbox}:} handler chỉ ghi vào bộ đệm tạm 64 sự kiện trong \code{g\_core\_lock}, sau đó nhả khóa rồi mới gửi dưới \code{send\_lock} riêng từng phiên để tránh client mạng chậm làm đứng cả hệ thống.
+  \item \textbf{Đề thi bất biến (Immutable Snapshot):} sao chép nguyên văn câu hỏi sang \code{room\_questions} trong giao dịch \code{start\_room\_tx()} tại \code{START\_ROOM}, bảo đảm chỉnh sửa ngân hàng câu hỏi không ảnh hưởng phòng đang hoặc đã thi.
+  \item \textbf{Khôi phục phiên an toàn không bắn rời phòng nhầm:} khi \code{session\_attach()} gắn token vào socket mới, server xóa danh tính socket cũ (\code{clear\_identity}) và tăng \code{generation} trước khi đóng, tránh luồng ngắt kết nối cũ phát \code{EVT|ROOM\_CLOSED}.
+  \item \textbf{Cầu nối WebSocket $\leftrightarrow$ TCP trong suốt + FIFO chung:} bổ sung client web React 18 đủ chức năng mà không phải sửa giao thức server C; hàng đợi \code{\_reqq} dùng chung trong \code{net.js} tránh lệch cặp phản hồi khi đổi trang nhanh.
+\end{enumerate}
+
+\section{Các vấn đề thực tế phát hiện khi vận hành}
+
+Khi dựng và kiểm thử trực tiếp trên Docker Compose ngày 27/12/2026, nhóm ghi nhận các sự cố và chênh lệch sau để xử lý dứt điểm:
+\begin{itemize}
+  \item \textbf{Quyền volume \code{c\_quiz\_db}:} tệp \code{/data/exam.db} cũ mang quyền \code{root:root} khiến user non-root \code{quiz} trong image mới crash-loop với lỗi \code{readonly database}; khắc phục bằng \code{chown -R quiz:quiz /data}.
+  \item \textbf{Giới hạn IP qua NAT Docker Desktop:} \code{MAX\_CONN\_PER\_IP=8} chặn các client cùng đi qua một IP gateway; cấu hình demo đặt \code{0}, còn production giữ \code{8}.
+  \item \textbf{Gọi thừa \code{RESUME|token|0} trên web:} vào thẳng \code{/admin} hoặc \code{/lobby} kích hoạt toast đỏ (\code{admin} bị chặn thi hoặc thí sinh không có bài dở).
+  \item \textbf{Chênh lệch giữa bảng đặc tả và mã nguồn:} \code{src/common.c:315} mới mở log nối (\code{fopen("a")}), chưa cài log rotation; hệ thống không phát \code{EVT|TICK} mà client tự đếm từ \code{start\_ts}.
+\end{itemize}
+
+\section{Phân công công việc và mức độ đóng góp}
+
+Tổng 22 tính năng theo \code{docs/Thông tin bài tập lớn(Nhóm 8).xlsx} đạt 38 điểm (Bảng~\ref{tab:contrib} và Bảng~\ref{tab:work}).
+
+\begin{table}[H]
+\centering
+\caption{Điểm và tỷ trọng đóng góp theo thành viên (22 tính năng)}\label{tab:contrib}
+\begin{tabularx}{\textwidth}{L{3.8cm} L{2.2cm} Y L{1.2cm} L{1.6cm}}
+\toprule
+\textbf{Thành viên} & \textbf{MSSV} & \textbf{Tính năng phụ trách} & \textbf{Điểm} & \textbf{Tỷ trọng} \\
+\midrule
+Nguyễn Chiêu Văn & 20215163 & 3, 4, 5, 9, 17, 19, 21 & 14 & 36,8\% \\
+Lê Kim Phú & 20235808 & 1, 2, 12, 13, 14, 16, 18, 22 & 13 & 34,2\% \\
+Nguyễn Trung Kiên & 20235759 & 6, 7, 8, 10, 11, 15, 20 & 11 & 28,9\% \\
+\midrule
+\textbf{Tổng} & & 22 tính năng & \textbf{38} & \textbf{100\%} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Phạm vi tệp mã nguồn đảm nhiệm}\label{tab:work}
+\begin{tabularx}{\textwidth}{L{3.4cm} L{4.6cm} Y}
+\toprule
+\textbf{Thành viên} & \textbf{Tệp chính} & \textbf{Công việc} \\
+\midrule
+Nguyễn Chiêu Văn & \code{auth.c}, \code{JOIN} (\code{room.c}), \code{web/} & Đăng ký/đăng nhập, lockout, phân quyền, vào phòng, React 18, WS gateway \\
+Lê Kim Phú & \code{server.c}, \code{session.c}, \code{protocol.c}, \code{common.c}, \code{db*.c}, \code{exam.c}, \code{stats.c}, \code{docker/} & Framing, pool 500 slot, outbox, SQLite WAL, chấm điểm, \code{exam\_ticker}, log, Docker, đo tải \\
+Nguyễn Trung Kiên & \code{room.c}, \code{practice.c}, \code{question.c}, \code{seed.c}, \code{data/} & Tạo/lọc phòng, giám thị xem kết quả, luyện tập, ngân hàng câu hỏi, CSV, dữ liệu mẫu \\
+\bottomrule
+\end{tabularx}
+\end{table}

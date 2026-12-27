@@ -1,0 +1,44 @@
+\section{Giao thức TCP và kỹ thuật đóng khung dòng byte}
+
+TCP cung cấp kênh truyền tin cậy dạng dòng byte liên tục, không giữ ranh giới thông điệp giữa các lần gọi \code{send()} và \code{recv()} \cite{rfc9293}. Vì vậy, một lần đọc có thể bị \textit{xé gói} (chỉ nhận một phần khung) hoặc \textit{dính gói} (gộp hai khung liền kề). Nhóm áp dụng kỹ thuật đóng khung tiền tố độ dài 4 byte (\textit{length-prefix framing}) theo chuẩn lập trình mạng \cite{beej_net}: mỗi thông điệp gồm 4 byte độ dài không dấu theo thứ tự byte mạng (big-endian qua \code{htonl}/\code{ntohl}) theo sau là phần nội dung UTF-8 không chứa ký tự kết thúc chuỗi (Hình~\ref{fig:frame}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{fig_frame_ping.png}
+\caption{Khung thông điệp 4 byte big-endian và ví dụ lệnh PING}\label{fig:frame}
+\end{figure}
+
+Phần nội dung chọn định dạng văn bản phân tách bằng dấu \code{|} kết hợp thoát phần trăm cho sáu ký tự đặc biệt (\code{\%}, \code{|}, \code{\textbackslash n}, \code{\textbackslash r}, \code{:}, \code{,}), cho phép tách trường an toàn trước khi gọi \code{unescape\_inplace()} mà vẫn dễ kiểm thử và đọc log.
+
+\section{Socket POSIX và lập trình đa luồng Pthread}
+
+Server giao tiếp trực tiếp qua lời gọi chuẩn POSIX \cite{posix_socket} (\code{socket}, \code{bind}, \code{listen}, \code{accept}, \code{send}, \code{recv}, \code{setsockopt}) cùng thư viện \code{pthread}. Để mô hình một luồng mỗi kết nối vận hành nhẹ ở quy mô 500 phiên, server đặt kích thước ngăn xếp luồng còn 1\,MB qua \code{pthread\_attr\_setstacksize} (thay vì 8\,MB mặc định), giới hạn vùng nhớ cấp phát \code{mallopt(M\_ARENA\_MAX, 2)} (hạ bộ nhớ ảo đỉnh từ khoảng 4548\,MB xuống 589\,MB), và thiết lập \code{ulimits nofile=4096} trong Docker.
+
+\section{SQLite 3 và chế độ Write-Ahead Logging (WAL)}
+
+Hệ thống dùng SQLite 3 nhúng trực tiếp vào tiến trình server để tránh vận hành thêm máy chủ DBMS riêng. Việc bật chế độ WAL \cite{sqlite_wal} cho phép các thao tác đọc và ghi diễn ra đồng thời tốt hơn, đồng thời bảo đảm tính nguyên tử khi chèn snapshot đề thi trong một giao dịch (\code{BEGIN}--\code{COMMIT}--\code{ROLLBACK}). Mọi truy vấn có tham số đều đi qua \code{sqlite3\_prepare\_v2} và \code{sqlite3\_bind\_*} nhằm loại bỏ nguy cơ SQL Injection.
+
+\section{Băm mật khẩu SHA-256 và muối ngẫu nhiên}
+
+Mật khẩu người dùng không bao giờ được lưu dạng rõ. Mỗi tài khoản nhận một muối (\code{salt}) ngẫu nhiên 16 ký tự hex, ghép với mật khẩu rồi băm bằng chuẩn SHA-256 \cite{fips180_4} cho chuỗi 64 ký tự hex. Khi xác thực, server dùng \code{secure\_equals()} quét đủ mọi byte để tránh lộ vị trí sai lệch theo thời gian thực thi; tài khoản không tồn tại vẫn băm với \code{DUMMY\_SALT}.
+
+\section{Công nghệ giao diện, cầu nối WebSocket và đóng gói}
+
+Client web viết bằng React 18 \cite{react_render} (quản lý trạng thái bằng Zustand, đồ thị bằng Chart.js); vì trình duyệt không mở socket TCP thô, một cổng Node.js đóng vai cầu nối WebSocket \cite{rfc6455} chuyển đổi 1--1 sang khung 4 byte TCP. Toàn bộ cụm hai dịch vụ được đóng gói bằng Docker Compose \cite{docker_compose} (Bảng~\ref{tab:stack}).
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp công nghệ sử dụng theo từng tầng}\label{tab:stack}
+\begin{tabularx}{\textwidth}{L{3.1cm} Y Y}
+\toprule
+\textbf{Tầng} & \textbf{Công nghệ} & \textbf{Vai trò} \\
+\midrule
+Server & C11, \code{pthread}, socket POSIX & Nhận kết nối, xử lý 27 lệnh, \code{exam\_ticker} \\
+Cơ sở dữ liệu & SQLite 3 (WAL) & 7 bảng bền vững trên volume \code{/data/exam.db} \\
+Client web & React 18, Vite, Chart.js, Zustand & 11 trang giao diện trình duyệt \\
+WS gateway & Node.js 20, thư viện \code{ws} & Chuyển đổi WebSocket $\leftrightarrow$ khung 4 B TCP \\
+Đóng gói & Docker, Docker Compose & 2 container (\code{server}, \code{web}) \\
+Kiểm thử & Unit test C, Python socket, load test & 5 module C, 130 ca integration, 22 ca demo \\
+\bottomrule
+\end{tabularx}
+\end{table}

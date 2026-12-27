@@ -1,0 +1,183 @@
+\RequirePackage{fix-cm}
+\documentclass[a4paper,twoside]{report}
+\usepackage{scrextend}
+\changefontsizes{13pt}
+\usepackage[utf8]{vietnam}
+\usepackage[top=2cm, bottom=2cm, left=3.5cm, right=2.5cm]{geometry}
+
+\usepackage{graphicx}
+\usepackage{indentfirst}
+\usepackage{amsmath,amssymb}
+\usepackage{times}
+\usepackage{array,booktabs,tabularx,longtable}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{chngcntr}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{xurl}
+\usepackage{setspace}
+\usepackage{etoolbox}
+
+\setlength{\tabcolsep}{4.2pt}
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\setlength{\extrarowheight}{0.9pt}
+\AtBeginEnvironment{tabularx}{\def\baselinestretch{1.02}\small\selectfont}
+\newif\ifzebratbl
+\zebratblfalse
+\AtBeginEnvironment{table}{\ifzebratbl\rowcolors{2}{black!4}{white}\fi}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.92}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.80}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+
+\definecolor{codebg}{HTML}{F4F6F8}
+\definecolor{codeborder}{HTML}{D0D7DE}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\codeblock}[1]{%
+  \par\medskip\noindent\fcolorbox{codeborder}{codebg}{%
+    \parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{\ttfamily\footnotesize\raggedright #1}%
+  }\par\medskip}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[RO,RE]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+\setlength{\headheight}{18pt}
+\emergencystretch=3em
+
+\def\TITLE{BÁO CÁO BÀI TẬP LỚN - IT4062}
+\def\AUTHOR{NHÓM 8 - LÊ KIM PHÚ, NGUYỄN CHIÊU VĂN, NGUYỄN TRUNG KIÊN}
+
+\titleformat{\chapter}[hang]{\centering\bfseries}{CHƯƠNG \thechapter.\ }{0pt}{}
+\titlespacing*{\chapter}{0pt}{-20pt}{16pt}
+\titleformat{\section}[hang]{\bfseries}{\thechapter.\arabic{section}\ \ \ \ }{0pt}{}
+\titlespacing{\section}{0pt}{\parskip}{0.4\parskip}
+\titleformat{\subsection}[hang]{\bfseries}{\thechapter.\arabic{section}.\arabic{subsection}\ \ \ \ }{0pt}{}
+\titlespacing{\subsection}{24pt}{0.8\parskip}{0.35\parskip}
+\renewcommand\thesubsubsection{\alph{subsubsection}}
+\titleformat{\subsubsection}[hang]{\bfseries}{\alph{subsubsection}, \ }{0pt}{}
+\titlespacing{\subsubsection}{42pt}{0.6\parskip}{0.3\parskip}
+
+\usepackage[unicode,pdfborder={0 0 0},pdftitle={\TITLE},pdfauthor={\AUTHOR}]{hyperref}
+
+\graphicspath{{figures/}}
+\counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
+\setcounter{secnumdepth}{3}
+
+\onehalfspacing
+\raggedbottom
+\setlength{\parskip}{4.4pt}
+\setlength{\parindent}{15pt}
+\setlist[itemize]{topsep=2.8pt,itemsep=2.8pt,parsep=0.5pt}
+\setlist[enumerate]{topsep=2.8pt,itemsep=2.8pt,parsep=0.5pt}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\AtBeginDocument{\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}}
+
+\begin{document}
+\input{Bia}
+\input{Bia_lot}
+
+\newpage
+\pagenumbering{gobble}
+\input{Chuong/0_2_Loi_cam_on}
+
+\newpage
+\pagenumbering{gobble}
+\input{Chuong/0_3_Tom_tat_noi_dung}
+
+\newpage
+\pagenumbering{roman}
+\renewcommand*\contentsname{MỤC LỤC}
+\titlecontents{chapter}[0.0cm]{\bfseries\vspace{0.22cm}}{{\bfseries\scshape CHƯƠNG \thecontentslabel.\ }}{}{\titlerule*[0.3pc]{.}\contentspage}
+\titlecontents{section}[0.0cm]{\vspace{0.18cm}}{\thecontentslabel \ }{}{\titlerule*[0.3pc]{.}\contentspage}
+\titlecontents{subsection}[1.0cm]{\vspace{0.14cm}}{\thecontentslabel \ }{}{\titlerule*[0.3pc]{.}\contentspage}
+
+\addtocontents{toc}{\protect\thispagestyle{empty}}
+\tableofcontents
+\thispagestyle{empty}
+
+\newpage
+\renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+{\let\oldnumberline\numberline
+\renewcommand{\numberline}{Hình~\oldnumberline}
+\listoffigures}
+
+\newpage
+\renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}
+{\let\oldnumberline\numberline
+\renewcommand{\numberline}{Bảng~\oldnumberline}
+\listoftables}
+
+\newpage
+\input{Tu_viet_tat}
+
+\newpage
+\pagenumbering{arabic}
+\zebratbltrue
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[RE,LO]{\leftmark}
+\fancyfoot[RE,LO]{\thepage}
+
+\chapter{GIỚI THIỆU ĐỀ TÀI}
+\label{chapter:Introduction}
+\input{Chuong/1_Gioi_thieu}
+
+\clearpage
+\chapter{KHẢO SÁT VÀ PHÂN TÍCH YÊU CẦU}
+\label{chapter:Related_works}
+\input{Chuong/2_Khao_sat}
+
+\clearpage
+\chapter{NỀN TẢNG LÝ THUYẾT VÀ CÔNG NGHỆ SỬ DỤNG}
+\label{chapter:Methodology}
+\input{Chuong/3_Cong_nghe}
+
+\clearpage
+\chapter{PHÂN TÍCH THIẾT KẾ, TRIỂN KHAI VÀ ĐÁNH GIÁ HỆ THỐNG}
+\markboth{CHƯƠNG 4. THIẾT KẾ, TRIỂN KHAI VÀ ĐÁNH GIÁ HỆ THỐNG}{}
+\label{chapter:Experiment}
+\input{Chuong/4_Ket_qua_thuc_nghiem}
+
+\clearpage
+\chapter{CÁC GIẢI PHÁP VÀ ĐÓNG GÓP NỔI BẬT}
+\label{chapter:SolutionAndContribution}
+\input{Chuong/5_Giai_phap_dong_gop}
+
+\clearpage
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+\label{chapter:conclusion}
+\input{Chuong/6_Ket_luan}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+% 8 nguon IEEE doi chieu voi NotebookLM 3fae05b2-bfbe-4850-a090-d0faf8cd7089
+\begin{thebibliography}{8}\small
+\setlength{\itemsep}{2pt}
+\bibitem{rfc9293} W.~Eddy, ``Transmission Control Protocol (TCP),'' RFC~9293, IETF, 2022. [Online]. Available: \url{https://www.rfc-editor.org/rfc/rfc9293}
+\bibitem{sqlite_wal} SQLite Consortium, ``Write-Ahead Logging (WAL),'' SQLite Documentation, 2026. [Online]. Available: \url{https://www.sqlite.org/wal.html}
+\bibitem{react_render} Meta Open Source, ``Render and Commit -- React Documentation,'' 2026. [Online]. Available: \url{https://react.dev/learn/render-and-commit}
+\bibitem{docker_compose} Docker Inc., ``Docker Compose Documentation,'' 2026. [Online]. Available: \url{https://docs.docker.com/compose/}
+\bibitem{posix_socket} The Open Group, ``socket -- Base Specifications Issue 7 (POSIX.1-2017),'' 2018. [Online]. Available: \url{https://pubs.opengroup.org/onlinepubs/9699919799/functions/socket.html}
+\bibitem{rfc6455} I.~Fette and A.~Melnikov, ``The WebSocket Protocol,'' RFC~6455, IETF, 2011. [Online]. Available: \url{https://www.rfc-editor.org/rfc/rfc6455}
+\bibitem{fips180_4} National Institute of Standards and Technology (NIST), ``Secure Hash Standard (SHS),'' FIPS PUB~180-4, 2015. [Online]. Available: \url{https://csrc.nist.gov/pubs/fips/180-4/upd1/final}
+\bibitem{beej_net} B.~``Beej'' Hall, ``Beej's Guide to Network Programming,'' 2024. [Online]. Available: \url{https://beej.us/guide/bgnet/}
+\end{thebibliography}
+
+\end{document}

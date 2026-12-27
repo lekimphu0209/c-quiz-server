@@ -1,0 +1,336 @@
+\section{Kiến trúc tổng thể hệ thống}
+
+Hệ thống chia hai mặt phẳng (Hình~\ref{fig:arch}): mặt phẳng giao diện web và cầu nối (React 18 qua cổng Node.js WebSocket), và mặt phẳng máy chủ C11 cùng lưu trữ SQLite WAL (accept loop, pool 500 worker, \code{g\_core\_lock}, hộp thư \code{outbox} và luồng \code{exam\_ticker}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{arch_01_kien_truc_tong_the.png}
+\caption{Kiến trúc hai mặt phẳng của hệ thống}\label{fig:arch}
+\end{figure}
+
+\section{Thiết kế giao thức và luồng xử lý gói tin}
+
+Hình~\ref{fig:flow_dispatch} mô tả toàn bộ đường đi của gói tin trong server C: đọc đủ 4 byte header, kiểm tra $0 < \text{len} \le 8192$, tách trường tại \code{|}, kiểm tra quyền tại \code{check\_access}, giải mã \code{unescape\_inplace}, thực thi dưới \code{g\_core\_lock}, xếp phản hồi và sự kiện vào \code{outbox} (tối đa 64), rồi nhả khóa trước khi gửi dưới \code{send\_lock}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{act_02_xu_ly_goi_tin_server.png}
+\caption{Biểu đồ hoạt động xử lý khung TCP và điều phối lệnh trong Server C}\label{fig:flow_dispatch}
+\end{figure}
+
+Bốn loại thông điệp, 27 lệnh, 7 sự kiện tự đẩy và các mã lỗi chính được tóm tắt tại các Bảng~\ref{tab:msgtypes}--\ref{tab:errors}.
+
+\begin{table}[H]
+\centering
+\caption{Bốn loại thông điệp giao thức}\label{tab:msgtypes}
+\begin{tabularx}{\textwidth}{L{2.0cm} L{2.6cm} Y L{5.3cm}}
+\toprule
+\textbf{Tiền tố} & \textbf{Hướng} & \textbf{Ý nghĩa} & \textbf{Ví dụ} \\
+\midrule
+Tên lệnh & Client $\rightarrow$ Server & Yêu cầu kèm token (trừ lệnh khách) & \code{ANSWER|token|3|2|1} \\
+\code{OK} & Server $\rightarrow$ Client & Yêu cầu thành công & \code{OK|8|10} \\
+\code{ERR} & Server $\rightarrow$ Client & Thất bại kèm mã lỗi & \code{ERR|ROOM\_STARTED|\allowbreak phong da bat dau} \\
+\code{EVT} & Server tự đẩy & Thông báo thời gian thực & \code{EVT|MEMBER\_JOINED|\allowbreak 3|student01} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Các nhóm lệnh trong mảng COMMANDS[] (27 lệnh)}\label{tab:cmds}
+\begin{tabularx}{\textwidth}{L{2.5cm} Y L{4.6cm}}
+\toprule
+\textbf{Nhóm} & \textbf{Lệnh} & \textbf{Phản hồi thành công} \\
+\midrule
+Phiên & \code{PING}, \code{REGISTER}, \code{LOGIN}, \code{LOGOUT}, \code{RESUME} & \code{OK|token|role}, tùy chọn \code{RESUME|rid} \\
+Luyện tập & \code{PRACTICE}, \code{PRACTICE\_SUBMIT} & Mã phòng ẩn, số câu, thời lượng, đề \\
+Phòng thi & \code{CREATE\_ROOM}, \code{LIST\_ROOMS}, \code{ROOM\_INFO}, \code{JOIN}, \code{LEAVE\_ROOM}, \code{START\_ROOM}, \code{END\_ROOM} & Mã phòng, danh sách, thành viên \\
+Làm bài & \code{GET\_QUESTIONS}, \code{ANSWER}, \code{SUBMIT} & \code{OK} hoặc \code{OK|điểm|tổng} \\
+Kết quả & \code{ROOM\_RESULT}, \code{HISTORY}, \code{HISTORY\_DETAIL}, \code{STATS} & Xếp hạng, lịch sử, đáp án, thống kê \\
+Ngân hàng & \code{TOPICS}, \code{LIST\_QUESTIONS}, \code{ADD\_QUESTION}, \code{EDIT\_QUESTION}, \code{DEL\_QUESTION}, \code{IMPORT\_CSV} & Chủ đề, mã câu hỏi, số dòng nhập \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Bảy sự kiện server tự đẩy}\label{tab:events}
+\begin{tabularx}{\textwidth}{L{3.8cm} L{3.4cm} Y}
+\toprule
+\textbf{Sự kiện} & \textbf{Đối tượng nhận} & \textbf{Thời điểm phát} \\
+\midrule
+\code{EVT|MEMBER\_JOINED} & Thí sinh và giám thị & Có người vào phòng chờ \\
+\code{EVT|MEMBER\_LEFT} & Thành viên còn lại & Có người rời phòng chờ \\
+\code{EVT|ROOM\_CLOSED} & Toàn bộ thí sinh & Giám thị hủy hoặc rớt mạng khi chờ \\
+\code{EVT|EXAM} & Thí sinh và giám thị & Bắt đầu thi (không kèm đáp án) \\
+\code{EVT|SUBMITTED} & Thí sinh khác và giám thị & Một thí sinh nộp bài \\
+\code{EVT|ROOM\_FINISHED} & Toàn bộ phòng & Hết giờ, nộp hết hoặc kết thúc sớm \\
+\code{EVT|RESULT} & Từng thí sinh & Kèm điểm và thứ hạng riêng \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Các mã lỗi chính trả về qua ERR}\label{tab:errors}
+\begin{tabularx}{\textwidth}{L{3.9cm} Y L{4.2cm} Y}
+\toprule
+\textbf{Mã lỗi} & \textbf{Tình huống} & \textbf{Mã lỗi} & \textbf{Tình huống} \\
+\midrule
+\code{NOT\_AUTHENTICATED} & Token sai/hết hạn & \code{ROOM\_STARTED} & Vào phòng đang thi \\
+\code{FORBIDDEN} & Thiếu quyền & \code{ROOM\_FULL} & Đủ 50 thí sinh \\
+\code{LOCKED} & Sai 5 lần, chờ 60 s & \code{EXAM\_ENDED} & Quá giờ thi \\
+\code{BAD\_ARGS} & Sai trường/giá trị & \code{ALREADY\_SUBMITTED} & Đã nộp bài trước đó \\
+\code{BAD\_STATE} & Sai trạng thái & \code{NOT\_ENOUGH\_QUESTIONS} & Thiếu câu cấu hình \\
+\code{LINE\_TOO\_LONG} & Khung $>$ 8192 B & \code{INTERNAL} & Lỗi hệ thống / đầy slot \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Thiết kế cơ sở dữ liệu}
+
+Lược đồ SQLite gồm bảng \code{meta} và sáu bảng nghiệp vụ (Hình~\ref{fig:er}, Bảng~\ref{tab:schema}). Bản sao đề bất biến được ghi vào \code{room\_questions} ngay khi \code{START\_ROOM} chạy \code{start\_room\_tx()} (\code{src/exam.c:97-105}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{fig_er_diagram.png}
+\caption{Sơ đồ quan hệ giữa các bảng trong SQLite}\label{fig:er}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Khóa chính và ràng buộc toàn vẹn}\label{tab:schema}
+\begin{tabularx}{\textwidth}{L{3.4cm} L{2.4cm} Y L{3.0cm}}
+\toprule
+\textbf{Bảng} & \textbf{Khóa chính} & \textbf{Ràng buộc chính} & \textbf{Mục đích} \\
+\midrule
+\code{users} & \code{id} & \code{UNIQUE(username)}; \code{pass\_hash}, \code{salt} & Tài khoản, vai trò \\
+\code{questions} & \code{qid} & \code{correct\_opt} 0--3; index \code{(difficulty, topic)} & Ngân hàng gốc \\
+\code{rooms} & \code{rid} & \code{WAITING/RUNNING/FINISHED}; FK \code{owner\_id} & Phòng thi/luyện \\
+\code{room\_questions} & \code{(rid, qidx)} & Bản sao đủ nội dung và đáp án & Đề thi bất biến \\
+\code{attempts} & \code{att\_id} & \code{UNIQUE(rid, user\_id)}; trạng thái làm bài & Lượt thi của user \\
+\code{attempt\_answers} & \code{(att\_id, qidx)} & \code{chosen\_opt} 0--3 (ghi đè idempotent) & Đáp án đã chọn \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Thiết kế các luồng xử lý chính}
+
+Các biểu đồ UML dưới đây đặc tả chi tiết hành vi thực thi trong mã nguồn: xác thực, khóa tạm 5/60s và khôi phục phiên/bài thi (Hình~\ref{fig:flow_auth}), máy trạng thái và biểu đồ trình tự phòng thi (Hình~\ref{fig:state}, \ref{fig:seq}), quy trình swimlane toàn trình phòng thi (Hình~\ref{fig:flow_room}), luyện tập và quản trị câu hỏi cách ly snapshot (Hình~\ref{fig:flow_practice}), cùng cầu nối WebSocket $\leftrightarrow$ TCP và hàng đợi FIFO phía Web (Hình~\ref{fig:flow_ws}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{act_03_xac_thuc_khoi_phuc.png}
+\caption{Biểu đồ hoạt động xác thực, khóa tạm 5/60s (ERR|LOCKED) và khôi phục RESUME}\label{fig:flow_auth}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{fig_state_machine.png}
+\caption{Biểu đồ trạng thái phòng thi và bài làm}\label{fig:state}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{arch_02_trinh_tu_phong_thi.png}
+\caption{Biểu đồ trình tự thông điệp của một phòng thi}\label{fig:seq}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{act_01_quy_trinh_thi_phong.png}
+\caption{Biểu đồ hoạt động toàn trình phòng thi và vai trò giám thị}\label{fig:flow_room}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{act_04_luyen_tap_va_csv.png}
+\caption{Biểu đồ hoạt động luyện tập cá nhân và quản trị câu hỏi / CSV}\label{fig:flow_practice}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{act_05_cau_noi_websocket.png}
+\caption{Biểu đồ hoạt động cầu nối WebSocket $\leftrightarrow$ TCP và hàng đợi FIFO}\label{fig:flow_ws}
+\end{figure}
+
+\section{Chấm điểm, đồng thời và bảo mật}
+
+Gọi $N$ là số câu, $c_i$ là đáp án thí sinh chọn và $k_i$ là đáp án đúng ($c_i, k_i \in \{0,1,2,3\}$). Điểm số $S$, tỷ lệ chính xác $A$ và thứ tự xếp hạng giữa bài $x, y$ ($t_x, t_y$ là thời điểm nộp tự nguyện; auto-submit xếp sau bài nộp chủ động cùng điểm) được tính như sau:
+
+\begin{equation}
+S = \left|\{\, i \in \{1, \dots, N\} : c_i = k_i \,\}\right|, \qquad 0 \le S \le N.
+\end{equation}
+
+\begin{equation}
+A = \frac{100 \cdot S}{N} \quad (\%), \qquad x \prec y \iff S_x > S_y \;\lor\; (S_x = S_y \land t_x < t_y).
+\end{equation}
+
+Mô hình luồng và khóa đồng bộ được minh họa ở Hình~\ref{fig:concurrency} và Bảng~\ref{tab:sync}. Biện pháp bảo mật tại biên mạng và cơ sở dữ liệu được tổng hợp ở Bảng~\ref{tab:security}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{fig_concurrency.png}
+\caption{Các luồng và khóa đồng bộ trong server C}\label{fig:concurrency}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Cơ chế đồng bộ chống tranh chấp và deadlock}\label{tab:sync}
+\begin{tabularx}{\textwidth}{L{3.4cm} L{4.2cm} Y}
+\toprule
+\textbf{Cơ chế} & \textbf{Vấn đề} & \textbf{Cài đặt} \\
+\midrule
+\code{g\_core\_lock} & Ghi đồng thời SQLite & Tuần tự hóa handler lệnh và thu bài hết giờ \\
+Hộp thư \code{outbox} & I/O chậm khi giữ khóa & Tối đa 64 sự kiện; nhả khóa rồi mới \code{send()} \\
+\code{send\_lock} & Chen byte reply và \code{EVT} & Khóa riêng cho từng \code{session\_t} \\
+\code{generation} & Đẩy nhầm slot tái sử dụng & Bỏ push nếu lệch số thế hệ \\
+\code{exam\_ticker} & Hết giờ không ai gửi lệnh & Quét mỗi giây tối đa 32 phòng \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Biện pháp bảo mật đã cài đặt}\label{tab:security}
+\begin{tabularx}{\textwidth}{L{3.6cm} L{2.8cm} Y}
+\toprule
+\textbf{Mối đe dọa} & \textbf{Biện pháp} & \textbf{Chi tiết} \\
+\midrule
+Lộ file SQLite & Salt + SHA-256 & Salt 16-hex, so sánh \code{secure\_equals} \\
+Dò mật khẩu & Lockout tạm & 5 lần sai $\rightarrow$ \code{ERR|LOCKED} 60 s \\
+SQL Injection & Prepared stmt & 100\% dùng \code{sqlite3\_prepare\_v2} \\
+Lộ đáp án / mật khẩu log & Tách dữ liệu \& mask & Ẩn \code{correct\_opt}; log ghi \code{pass=***} \\
+Chiếm hết 500 slot & Giới hạn IP & Tối đa 8 kết nối/IP (trừ loopback) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Triển khai giao diện người dùng thực tế}
+
+Giao diện người dùng duy nhất được triển khai trên nền Web React 18 (11 trang tại \code{http://localhost:8080}) kèm ảnh chụp trực tiếp bảng điều khiển quản trị trên Docker với tài khoản \code{admin/admin123} (Hình~\ref{fig:web_login}--\ref{fig:web_mon_new}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{web_01_login.png}
+\caption{Màn hình đăng nhập Web React 18}\label{fig:web_login}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{web_live_admin_dash.png}
+\caption{Bảng điều khiển quản trị chạy thực tế trên Docker (175 câu hỏi, 27/12/2026)}\label{fig:web_admin_dash}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{web_02_dashboard.png}
+\caption{Trang chủ thí sinh trên Web React 18}\label{fig:web_stu_dash}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering\includegraphics[width=\textwidth]{web_03_lobby.png}
+  \caption{Sảnh phòng thi}\label{fig:web_lobby}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering\includegraphics[width=\textwidth]{web_04_waiting.png}
+  \caption{Phòng chờ}\label{fig:web_wait_new}
+\end{subfigure}
+\caption{Sảnh phòng và phòng chờ trên Web React 18}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering\includegraphics[width=\textwidth]{web_05_exam.png}
+  \caption{Màn hình làm bài}\label{fig:web_exam_new}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering\includegraphics[width=\textwidth]{web_06_result.png}
+  \caption{Kết quả và xếp hạng}\label{fig:web_result_new}
+\end{subfigure}
+\caption{Màn hình làm bài và kết quả trên Web React 18}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering\includegraphics[width=\textwidth]{web_07_history.png}
+  \caption{Lịch sử và thống kê}\label{fig:web_hist_new}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering\includegraphics[width=\textwidth]{web_08_admin.png}
+  \caption{Quản trị ngân hàng câu hỏi}\label{fig:web_admin_new}
+\end{subfigure}
+\caption{Lịch sử và quản trị ngân hàng trên Web React 18}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{web_09_monitor.png}
+\caption{Màn hình giám thị thời gian thực trên Web React 18}\label{fig:web_mon_new}
+\end{figure}
+
+\section{Triển khai hạ tầng bằng Docker Compose}
+
+Hai container chạy chung mạng bridge (Hình~\ref{fig:docker}, Bảng~\ref{tab:ports}); dữ liệu SQLite nằm trong volume \code{c\_quiz\_db} (\code{/data/exam.db}). Biến môi trường chính gồm \code{ADMIN\_PASSWORD}, \code{MAX\_CONN\_PER\_IP} (\code{0} khi demo, \code{8} ở production), \code{SEED\_MOCK}, \code{DB\_PATH} và \code{PORT}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_docker.png}
+\caption{Mô hình triển khai hai container bằng Docker Compose}\label{fig:docker}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Cổng dịch vụ Docker Compose}\label{tab:ports}
+\begin{tabularx}{\textwidth}{L{2.8cm} L{4.5cm} Y}
+\toprule
+\textbf{Cổng máy chủ} & \textbf{Container / Dịch vụ} & \textbf{Mục đích} \\
+\midrule
+5001 & \code{c-quiz-server} (TCP 5000) & Kết nối TCP trực tiếp và script kiểm thử \\
+8080 & \code{c-quiz-web} & React static, \code{/api/health} và cổng WS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kiểm thử và đánh giá hiệu năng}
+
+Toàn bộ kết quả kiểm chứng trong mục này được chạy trực tiếp trên cụm Docker Compose dựng từ \code{Dockerfile.server} ngày 27/12/2026:
+\begin{itemize}
+  \item \textbf{Unit test C (\code{make test}):} 5 chương trình (\code{test\_common}, \code{test\_crypto}, \code{test\_db}, \code{test\_question}, \code{test\_room}) biên dịch với \code{-Wall -Wextra -Werror -pedantic} và chạy qua 100\% ngay trong giai đoạn build image.
+  \item \textbf{Kiểm thử chức năng live (\code{tools/demo\_features.py}):} chạy với tài khoản \code{admin/admin123} trên \code{/app/server} kèm DB tạm và cờ \code{--raw --show-log}, đạt \textbf{22/22 PASS} (bao gồm xé/dính gói, khung quá cỡ \code{ERR|LINE\_TOO\_LONG}, khóa \code{ERR|LOCKED}, phân quyền, log \code{pass=***} và \code{RESUME rid=0}).
+  \item \textbf{Kiểm thử tích hợp socket:} mã nguồn hiện có 130 hàm kiểm tra \code{def test\_*} trong 12 tệp \code{tests/integration/test\_*.py}.
+\end{itemize}
+
+Ba kịch bản đo tải bằng \code{/app/tools/load\_test.py} trên server tạm trong container \code{c-quiz-server} (ngày 27/12/2026) đều đạt tỷ lệ thành công \textbf{100\%} (Bảng~\ref{tab:load}, Hình~\ref{fig:load}).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả đo tải thực tế bằng load\_test.py trên Docker (27/12/2026)}\label{tab:load}
+\begin{tabularx}{\textwidth}{L{3.5cm} L{1.7cm} Y L{1.4cm} L{1.4cm} L{1.5cm}}
+\toprule
+\textbf{Kịch bản} & \textbf{Tỷ lệ} & \textbf{Phép đo} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{Max (ms)} \\
+\midrule
+Đăng nhập, 500 user & 500/500 & Kết nối / Đăng nhập & 14,0 / 91,4 & 42,2 / 258,7 & 122,5 / 509,2 \\
+\midrule
+Luyện tập, 500 user & 500/500 & Đăng nhập & 202,4 & 439,3 & 1029,6 \\
+(tổng 9,8 s) & & Trả lời (5000 lượt) & 200,7 & 490,1 & 1272,4 \\
+ & & Nộp bài & 116,8 & 426,3 & 747,9 \\
+\midrule
+Phòng thi, 50 user & 50/50 & Đăng nhập & 10,2 & 22,2 & 23,4 \\
+(tổng 2,7 s) & & Trả lời (500 lượt) & 1,2 & 2,6 & 6,6 \\
+ & & Nộp bài & 1,8 & 3,3 & 3,4 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{fig_load_latency.png}
+\caption{Biểu đồ độ trễ p50 và p95 đo thực tế trên Docker (27/12/2026)}\label{fig:load}
+\end{figure}
+
+Ở kịch bản thực tế phòng thi 50 thí sinh, thao tác trả lời đạt p95 là 2,6\,ms và nộp bài 3,3\,ms. Khi ép 500 người luyện tập liên tục cùng lúc, độ trễ trả lời tăng lên p95 là 490,1\,ms do các luồng xếp hàng chờ khóa toàn cục \code{g\_core\_lock}.

@@ -1,0 +1,175 @@
+\section{Khảo sát bài toán và lựa chọn hướng tiếp cận}
+
+Bảng~\ref{tab:compare_arch} so sánh ba phương án kiến trúc phổ biến cho ứng dụng thi trắc nghiệm trực tuyến ở quy mô học phần. Nhóm chọn TCP thuần kết hợp cầu nối WebSocket vì vừa đáp ứng trọn vẹn yêu cầu học phần IT4062 (tự xử lý framing, socket POSIX, đa luồng), vừa chạy được ngay trên trình duyệt mà không phải đổi mã nguồn server C.
+
+\begin{table}[H]
+\centering
+\caption{So sánh các phương án kiến trúc truyền thông}\label{tab:compare_arch}
+\begin{tabularx}{\textwidth}{L{3.2cm} Y Y Y}
+\toprule
+\textbf{Tiêu chí} & \textbf{HTTP Polling} & \textbf{gRPC / Protobuf} & \textbf{TCP framing + WS bridge (đã chọn)} \\
+\midrule
+Đẩy sự kiện tức thì & Trễ theo chu kỳ hỏi vòng & Tốt (HTTP/2 stream) & Tốt (\code{EVT|*} qua socket mở) \\
+Kiểm soát byte & Ẩn sau framework & Ẩn sau stub sinh tự động & Toàn quyền \code{send}/\code{recv} POSIX \\
+Chạy trên trình duyệt & Trực tiếp & Cần gRPC-Web/Envoy & Qua Node.js bridge nhẹ \\
+Độ phù hợp IT4062 & Thấp & Trung bình & Cao (trọng tâm học phần) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Các vai trò và phân quyền hệ thống}
+
+Hệ thống tách bạch rõ quyền hạn theo cờ \code{admin\_only} và \code{examinee\_only} trong \code{src/protocol.c} (Bảng~\ref{tab:roles}). Đáng chú ý, tài khoản \code{admin} chỉ quản lý câu hỏi, theo dõi dashboard và làm giám thị phòng thi; server chặn \code{admin} gọi 6 lệnh dự thi (\code{JOIN}, \code{PRACTICE}, \code{RESUME}, \code{ANSWER}, \code{SUBMIT}, \code{PRACTICE\_SUBMIT}) bằng mã lỗi \code{FORBIDDEN}.
+
+\begin{table}[H]
+\centering
+\caption{Ma trận phân quyền theo vai trò}\label{tab:roles}
+\begin{tabularx}{\textwidth}{L{3.0cm} L{3.3cm} Y}
+\toprule
+\textbf{Vai trò} & \textbf{Xác định bởi} & \textbf{Quyền được phép} \\
+\midrule
+Khách & Chưa đăng nhập & \code{PING}, \code{REGISTER}, \code{LOGIN} \\
+Thí sinh & \code{role = user} & Luyện tập, xem sảnh, vào phòng, trả lời, nộp, \code{RESUME}, lịch sử và thống kê cá nhân \\
+Chủ phòng (giám thị) & \code{owner\_id} phòng & \code{START\_ROOM}, \code{END\_ROOM}, hủy phòng chờ, \code{ROOM\_INFO}, xem bài thí sinh phòng mình; nếu \code{role = user} được \code{JOIN} thi cùng \\
+Quản trị viên & \code{role = admin} & CRUD câu hỏi, \code{IMPORT\_CSV}, \code{CREATE\_ROOM}, giám thị, \code{STATS|ALL}, \code{HISTORY|all|ALL}; bị chặn 6 lệnh dự thi \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Yêu cầu chức năng (22 tính năng)}
+
+Bảng~\ref{tab:features} liệt kê toàn bộ 22 tính năng (38 điểm) từ \code{docs/Thông tin bài tập lớn(Nhóm 8).xlsx}, kèm tiêu chí nghiệm thu và thành viên phụ trách.
+
+{\small\setlength{\tabcolsep}{3.5pt}
+\begin{longtable}{@{}L{0.65cm} L{3.55cm} L{6.9cm} L{1.55cm} L{1.15cm}@{}}
+\caption{Danh sách 22 tính năng và điều kiện nghiệm thu}\label{tab:features}\\
+\toprule
+\textbf{TT} & \textbf{Tính năng} & \textbf{Điều kiện nghiệm thu} & \textbf{Phụ trách} & \textbf{Điểm} \\
+\midrule
+\endfirsthead
+\multicolumn{5}{l}{\small\textit{Tiếp theo Bảng~\ref{tab:features}}}\\
+\toprule
+\textbf{TT} & \textbf{Tính năng} & \textbf{Điều kiện nghiệm thu} & \textbf{Phụ trách} & \textbf{Điểm} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & Xử lý truyền dòng & Framing 4 B BE, pool 500 phiên, chịu tải 500 kết nối & Phú & 1 \\
+2 & Vào/ra socket server & Protocol \code{CMD|arg}, escape, timeout, giới hạn IP & Phú & 2 \\
+3 & Đăng ký tài khoản & User 3--20, pass $\ge 6$, salt 16-hex, SHA-256 & Văn & 2 \\
+4 & Đăng nhập \& phiên & Token 32-hex, re-attach/kick, lockout 5 lần/60 s & Văn & 2 \\
+5 & Kiểm soát quyền & RBAC \code{check\_access}, chặn \code{admin} ở 6 lệnh thi & Văn & 1 \\
+6 & Chế độ luyện tập & Phòng ẩn \code{is\_practice=1}, kiểm tra bận phòng & Kiên & 1 \\
+7 & Tạo phòng thi & 1--100 câu, 60--14400 s, mixed/tỷ lệ, chủ làm giám thị & Kiên & 2 \\
+8 & Xem danh sách phòng & Lọc trạng thái \& theo \code{owner}, phòng mới lên đầu & Kiên & 1 \\
+9 & Tham gia phòng thi & Tối đa 50 người, \code{EVT|MEMBER\_JOINED}, hủy phòng & Văn & 2 \\
+10 & Bắt đầu bài thi & Snapshot khi \code{START\_ROOM}, đẩy \code{EVT|EXAM} & Kiên & 1 \\
+11 & Đổi đáp án đã chọn & Ghi đè idempotent theo khóa \code{(att\_id, qidx)} & Kiên & 1 \\
+12 & Nộp bài \& chấm điểm & Chấm SQL từ snapshot, \code{END\_ROOM}, tự thu khi hết giờ & Phú & 2 \\
+13 & Xem kết quả phòng & \code{ROOM\_RESULT} xếp hạng + \code{HISTORY\_DETAIL} & Phú & 1 \\
+14 & Ghi log hoạt động & 4 mức log, mutex \code{g\_log\_lock}, che \code{pass=***} & Phú & 1 \\
+15 & Phân loại câu hỏi & \code{easy/medium/hard}, \code{TOPICS}, CRUD, \code{IMPORT\_CSV} & Kiên & 3 \\
+16 & Lưu trữ \& đồ thị & SQLite 7 bảng WAL, \code{HISTORY}, \code{STATS}, biểu đồ & Phú & 2 \\
+17 & Giao diện đồ họa & Web React 18 (11 trang: thí sinh, giám thị, quản trị) & Văn & 3 \\
+18 & Khôi phục phiên/bài & \code{RESUME rid=0}, cờ \code{RESUME} khi login, \code{ans\_mask} & Phú & 2 \\
+19 & Kiến trúc web realtime & WS gateway Node.js + FIFO \code{net.js} + auto-reconnect & Văn & 2 \\
+20 & Giám thị xem kết quả & \code{ROOM\_INFO} + \code{att\_id} trong \code{ROOM\_RESULT} & Kiên & 2 \\
+21 & Admin dashboard & \code{STATS|ALL}, màn Monitor, \code{EDIT\_QUESTION} độc lập & Văn & 2 \\
+22 & Hạ tầng \& kiểm thử & Docker, 5 unit test, 130 API test, load test 500 user & Phú & 2 \\
+\end{longtable}}
+
+\section{Sơ đồ Use Case tổng quát và phân rã}
+
+Hình~\ref{fig:uc_overview} biểu diễn Use Case tổng quát với bốn tác nhân người dùng cùng tác nhân hệ thống \code{Exam Ticker}. Các Hình~\ref{fig:uc_auth}--\ref{fig:uc_admin} phân rã chi tiết ba phân hệ nghiệp vụ theo chuẩn UML đen trắng.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{uc_00_tong_quat.png}
+\caption{Sơ đồ Use Case tổng quát toàn hệ thống}\label{fig:uc_overview}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{uc_01_phan_ra_tai_khoan.png}
+\caption{Sơ đồ Use Case phân rã: Quản lý tài khoản, phiên và phân quyền}\label{fig:uc_auth}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{uc_02_phan_ra_phong_thi.png}
+\caption{Sơ đồ Use Case phân rã: Tổ chức phòng thi, làm bài và luyện tập}\label{fig:uc_room}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{uc_03_phan_ra_ngan_hang_thong_ke.png}
+\caption{Sơ đồ Use Case phân rã: Ngân hàng câu hỏi, kết quả và giám sát}\label{fig:uc_admin}
+\end{figure}
+
+\section{Đặc tả chi tiết các Use Case (UC-01 đến UC-12)}
+
+Các Bảng~\ref{tab:uc01_04}, \ref{tab:uc05_08} và \ref{tab:uc09_12} đặc tả đủ 12 Use Case cốt lõi kèm điều kiện, ngoại lệ, hậu điều kiện và vị trí hàm trong mã nguồn.
+
+\begin{table}[H]
+\centering
+\caption{Đặc tả Use Case UC-01 đến UC-04 (Xác thực, Phân quyền, Tạo phòng)}\label{tab:uc01_04}
+\begin{tabularx}{\textwidth}{L{1.4cm} L{2.85cm} Y Y}
+\toprule
+\textbf{Mã} & \textbf{Tên / Tác nhân} & \textbf{Tiền điều kiện \& Luồng chính} & \textbf{Ngoại lệ \& Hậu điều kiện / Mã nguồn} \\
+\midrule
+UC-01 & Đăng ký tài khoản \newline (\code{Khách}) & Kết nối TCP mở (hạn 60 s). Gửi \code{REGISTER|user|pass}; kiểm tra \code{user} 3--20 ký tự, \code{pass} $\ge 6$, sinh salt 16-hex, băm SHA-256 \cite{fips180_4}. & Sai định dạng $\rightarrow$ \code{BAD\_ARGS}; trùng tên $\rightarrow$ \code{USER\_EXISTS}. Tạo \code{users(role=user)} không lưu plaintext (\code{src/auth.c:98-130}). \\
+UC-02 & Đăng nhập \& Phiên \newline (\code{Khách, User}) & Gửi \code{LOGIN|user|pass}. Kiểm tra \code{fail\_table}, so sánh \code{secure\_equals} với \code{DUMMY\_SALT}, cấp token 32-hex. & Sai 5 lần khóa 60 s (\code{ERR|LOCKED}). Token cũ bị thu hồi; kết nối mới gửi token hợp lệ được \code{session\_attach} đá socket cũ (\code{src/session.c:237-268}). \\
+UC-03 & Kiểm soát quyền \newline (\code{Hệ thống}) & Mọi lệnh đi qua \code{check\_access}: kiểm tra token, \code{admin\_only}, \code{examinee\_only}, số lượng tham số. & Sai token $\rightarrow$ \code{NOT\_AUTHENTICATED}; sai quyền hoặc \code{admin} gọi 6 lệnh thi $\rightarrow$ \code{FORBIDDEN}; sai trường $\rightarrow$ \code{BAD\_ARGS} (\code{src/protocol.c:142-163}). \\
+UC-04 & Tạo phòng thi \newline (\code{User, Admin}) & Không bận phòng khác. Gửi \code{CREATE\_ROOM} (1--100 câu, 60--14400 s, \code{mixed} hoặc tỷ lệ). & Sai tỷ lệ $\rightarrow$ \code{BAD\_ARGS}; bận $\rightarrow$ \code{BAD\_STATE}; thiếu câu $\rightarrow$ \code{NOT\_ENOUGH\_QUESTIONS}. Tạo \code{rooms(WAITING)}, không tạo \code{attempt} cho chủ (\code{src/room.c:169-189}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Đặc tả Use Case UC-05 đến UC-08 (Sảnh, Phòng chờ, Phát đề, Trả lời)}\label{tab:uc05_08}
+\begin{tabularx}{\textwidth}{L{1.4cm} L{2.85cm} Y Y}
+\toprule
+\textbf{Mã} & \textbf{Tên / Tác nhân} & \textbf{Tiền điều kiện \& Luồng chính} & \textbf{Ngoại lệ \& Hậu điều kiện / Mã nguồn} \\
+\midrule
+UC-05 & Xem sảnh \& chi tiết phòng \newline (\code{User, Admin}) & Gửi \code{LIST\_ROOMS} hoặc \code{ROOM\_INFO}. Ẩn phòng luyện tập, ưu tiên phòng đang hoạt động lên đầu. & Filter lạ $\rightarrow$ \code{BAD\_ARGS}; người ngoài gọi \code{ROOM\_INFO} $\rightarrow$ \code{FORBIDDEN}. Phục vụ đồng bộ lại màn Monitor sau F5 (\code{src/room.c:191-253}). \\
+UC-06 & Tham gia / Rời phòng chờ \newline (\code{Thí sinh, Chủ}) & Phòng \code{WAITING}, dưới 50 thí sinh, user không bận. \code{JOIN} thêm \code{attempt}, đẩy \code{EVT|MEMBER\_JOINED}. & Đã bắt đầu $\rightarrow$ \code{ROOM\_STARTED}; đủ 50 $\rightarrow$ \code{ROOM\_FULL}. Chủ thoát lúc chờ hủy phòng + \code{EVT|ROOM\_CLOSED} (\code{src/room.c:255-283}). \\
+UC-07 & Bắt đầu bài thi \newline (\code{Chủ phòng}) & Đúng \code{owner\_id}, \code{WAITING}, có $\ge 1$ thí sinh. \code{start\_room\_tx()} sao chép đề sang \code{room\_questions}, đẩy \code{EVT|EXAM}. & Không phải chủ $\rightarrow$ \code{FORBIDDEN}; chưa có thí sinh $\rightarrow$ \code{BAD\_STATE}. Dự phòng bằng \code{GET\_QUESTIONS} (\code{src/exam.c:97-142}). \\
+UC-08 & Trả lời \& đổi đáp án \newline (\code{Thí sinh}) & Phòng \code{RUNNING}, còn giờ. \code{ANSWER} ghi đè idempotent bằng \code{INSERT OR REPLACE} khóa \code{(att\_id, qidx)}. & Sai miền $\rightarrow$ \code{BAD\_ARGS}; đã nộp $\rightarrow$ \code{ALREADY\_SUBMITTED}; hết giờ $\rightarrow$ \code{EXAM\_ENDED} (\code{src/exam.c:143-159}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Đặc tả Use Case UC-09 đến UC-12 (Nộp bài, Luyện tập, Khôi phục, Quản trị)}\label{tab:uc09_12}
+\begin{tabularx}{\textwidth}{L{1.4cm} L{2.85cm} Y Y}
+\toprule
+\textbf{Mã} & \textbf{Tên / Tác nhân} & \textbf{Tiền điều kiện \& Luồng chính} & \textbf{Ngoại lệ \& Hậu điều kiện / Mã nguồn} \\
+\midrule
+UC-09 & Nộp bài \& tự động chấm \newline (\code{Thí sinh, Chủ, Ticker}) & \code{SUBMIT} chấm bằng \code{COUNT} trên \code{room\_questions}, đẩy \code{EVT|SUBMITTED}. Hết giờ hoặc \code{END\_ROOM} đẩy \code{EVT|ROOM\_FINISHED}, \code{EVT|RESULT}. & Nộp lặp $\rightarrow$ \code{ALREADY\_SUBMITTED}. Auto-submit xếp sau bài nộp sớm cùng điểm (\code{src/exam.c:48-70, 160-212}). \\
+UC-10 & Luyện tập cá nhân \newline (\code{Thí sinh}) & \code{PRACTICE} tạo phòng ẩn \code{is\_practice=1} kèm snapshot trong một giao dịch; \code{PRACTICE\_SUBMIT} chấm không xếp hạng. & \code{admin} gọi $\rightarrow$ \code{FORBIDDEN}; bận phòng $\rightarrow$ \code{BAD\_STATE}; thiếu câu $\rightarrow$ \code{NOT\_ENOUGH\_QUESTIONS} (\code{src/practice.c:45-78}). \\
+UC-11 & Khôi phục bài thi \newline (\code{Thí sinh}) & Sau rớt mạng/F5, gọi \code{RESUME|token|0} trả đề snapshot, giây còn lại và mặt nạ \code{ans\_mask}. & Hết giờ $\rightarrow$ \code{EXAM\_ENDED}; không có bài dở $\rightarrow$ \code{NOTFOUND}/\code{BAD\_STATE} (\code{src/practice.c:80-107}). \\
+UC-12 & Kết quả, thống kê \& quản trị \newline (\code{User, Chủ, Admin}) & \code{ROOM\_RESULT} kèm \code{att\_id}; \code{HISTORY\_DETAIL} mở cho chủ bài/chủ phòng/admin; Admin chạy CRUD và \code{IMPORT\_CSV}. & Phòng chưa \code{FINISHED} $\rightarrow$ \code{BAD\_STATE}; user thường gọi \code{STATS|ALL} $\rightarrow$ \code{FORBIDDEN} (\code{src/stats.c}, \code{src/question.c}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Yêu cầu phi chức năng}
+
+\begin{table}[H]
+\centering
+\caption{Yêu cầu phi chức năng và cách đáp ứng}\label{tab:nfr}
+\begin{tabularx}{\textwidth}{L{2.3cm} L{4.6cm} Y}
+\toprule
+\textbf{Tiêu chí} & \textbf{Yêu cầu cụ thể} & \textbf{Cách đáp ứng} \\
+\midrule
+Đồng thời & 500 phiên không từ chối & Pool 500 slot, stack 1\,MB, \code{M\_ARENA\_MAX=2}, \code{nofile=4096} \\
+Bền vững & Mất điện không mất bài làm & Ghi SQLite WAL \cite{sqlite_wal} ngay từng đáp án, giao dịch nguyên tử \\
+Công bằng & Không lộ đáp án, đồng đề & Snapshot \code{room\_questions} lúc \code{START\_ROOM} \\
+Bảo mật & Chống SQLi, brute-force, timing & SHA-256 + salt \cite{fips180_4}, \code{secure\_equals}, lockout 5/60 s, prepared stmt \\
+Chịu lỗi & Client treo không giữ slot mãi & Timeout nhận 15 s, gửi 5 s, login 60 s, bỏ qua \code{SIGPIPE} \\
+Triển khai & Dựng nhanh trên máy sạch & \code{docker compose up -d --build} \cite{docker_compose} \\
+\bottomrule
+\end{tabularx}
+\end{table}
