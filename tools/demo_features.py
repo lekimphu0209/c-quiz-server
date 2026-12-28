@@ -14,6 +14,9 @@ import tempfile
 import time
 import urllib.request
 
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_RECV_LIMIT = 8192
 
