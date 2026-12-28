@@ -24,7 +24,7 @@ Mật khẩu người dùng không bao giờ được lưu dạng rõ. Mỗi tà
 
 \section{Công nghệ giao diện, cầu nối WebSocket và đóng gói}
 
-Client web viết bằng React 18 \cite{react_render} (quản lý trạng thái bằng Zustand, đồ thị bằng Chart.js); vì trình duyệt không mở socket TCP thô, một cổng Node.js đóng vai cầu nối WebSocket \cite{rfc6455} chuyển đổi 1--1 sang khung 4 byte TCP. Toàn bộ cụm hai dịch vụ được đóng gói bằng Docker Compose \cite{docker_compose} (Bảng~\ref{tab:stack}).
+Client web viết bằng React 18 \cite{react_render} (quản lý trạng thái bằng Zustand, đồ thị bằng Chart.js); vì trình duyệt không mở socket TCP thô, một cổng Node.js đóng vai cầu nối WebSocket \cite{rfc6455} chuyển đổi 1--1 sang khung 4 byte TCP. Ngoài ra còn có client desktop PyQt5 chạy trong container riêng qua noVNC. Toàn bộ cụm ba dịch vụ được đóng gói bằng Docker Compose \cite{docker_compose} (Bảng~\ref{tab:stack}).
 
 \begin{table}[H]
 \centering
@@ -36,8 +36,9 @@ Client web viết bằng React 18 \cite{react_render} (quản lý trạng thái 
 Server & C11, \code{pthread}, socket POSIX & Nhận kết nối, xử lý 27 lệnh, \code{exam\_ticker} \\
 Cơ sở dữ liệu & SQLite 3 (WAL) & 7 bảng bền vững trên volume \code{/data/exam.db} \\
 Client web & React 18, Vite, Chart.js, Zustand & 11 trang giao diện trình duyệt \\
+Client desktop & Python 3, PyQt5, matplotlib & Giao diện desktop dùng chung giao thức TCP, chạy qua noVNC \\
 WS gateway & Node.js 20, thư viện \code{ws} & Chuyển đổi WebSocket $\leftrightarrow$ khung 4 B TCP \\
-Đóng gói & Docker, Docker Compose & 2 container (\code{server}, \code{web}) \\
+Đóng gói & Docker, Docker Compose & 3 container (\code{server}, \code{web}, \code{client-gui}) \\
 Kiểm thử & Unit test C, Python socket, load test & 5 module C, 130 ca integration, 22 ca demo \\
 \bottomrule
 \end{tabularx}

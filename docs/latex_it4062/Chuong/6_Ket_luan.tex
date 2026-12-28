@@ -1,6 +1,6 @@
 \section{Kết quả đạt được}
 
-Nhóm đã hoàn thiện toàn bộ 22 tính năng của hệ thống thi trắc nghiệm trực tuyến từ tầng socket POSIX đến giao diện Web React 18 (Bảng~\ref{tab:done}). Cụm hai container Docker hoạt động ổn định, vượt qua unit test C lúc build, kiểm thử live 22/22 tính năng và đạt tỷ lệ thành công 100\% ở mức tải 500 người dùng đồng thời.
+Nhóm đã hoàn thiện toàn bộ 22 tính năng của hệ thống thi trắc nghiệm trực tuyến từ tầng socket POSIX đến giao diện Web React 18 và desktop PyQt5 (Bảng~\ref{tab:done}). Cụm ba container Docker hoạt động ổn định, vượt qua unit test C lúc build, kiểm thử live 22/22 tính năng và đạt tỷ lệ thành công 100\% ở mức tải 500 người dùng đồng thời.
 
 \begin{table}[H]
 \centering
@@ -12,6 +12,7 @@ Nhóm đã hoàn thiện toàn bộ 22 tính năng của hệ thống thi trắc
 Server C11 (27 lệnh, 7 sự kiện) & Hoàn thành & Unit test build image pass; 22/22 \code{demo\_features.py} \\
 Khôi phục phiên và bài thi & Hoàn thành & \code{RESUME rid=0} trả \code{ans\_mask} khớp live \\
 Giao diện Web React 18 & Hoàn thành & 11 trang web qua cổng WebSocket Node.js \\
+Giao diện desktop PyQt5 & Hoàn thành & Container \code{c-quiz-client-gui} qua noVNC cổng 6080 \\
 Đóng gói Docker \& đo tải 500 user & Hoàn thành & 100\% thành công, phòng 50 user p95 = 2,6\,ms \\
 Log rotation \& nhập CSV tệp lớn & Còn hạn chế & \code{log\_open} chưa xoay vòng; CSV đọc path server \\
 \bottomrule

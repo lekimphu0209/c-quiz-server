@@ -208,7 +208,7 @@ Chiếm hết 500 slot & Giới hạn IP & Tối đa 8 kết nối/IP (trừ loo
 
 \section{Triển khai giao diện người dùng thực tế}
 
-Giao diện người dùng duy nhất được triển khai trên nền Web React 18 (11 trang tại \code{http://localhost:8080}) kèm ảnh chụp trực tiếp bảng điều khiển quản trị trên Docker với tài khoản \code{admin/admin123} (Hình~\ref{fig:web_login}--\ref{fig:web_mon_new}).
+Hệ thống triển khai hai giao diện dùng chung một giao thức TCP: Web React 18 (11 trang tại \code{http://localhost:8080}) và ứng dụng desktop PyQt5 (\code{gui/}) chạy trong container \code{c-quiz-client-gui}, truy cập qua noVNC tại \code{http://localhost:6080}. Phần dưới minh họa giao diện Web kèm ảnh chụp trực tiếp bảng điều khiển quản trị trên Docker với tài khoản \code{admin/admin123} (Hình~\ref{fig:web_login}--\ref{fig:web_mon_new}).
 
 \begin{figure}[H]
 \centering
@@ -219,7 +219,7 @@ Giao diện người dùng duy nhất được triển khai trên nền Web Reac
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\textwidth]{web_live_admin_dash.png}
-\caption{Bảng điều khiển quản trị chạy thực tế trên Docker (175 câu hỏi, 27/12/2026)}\label{fig:web_admin_dash}
+\caption{Bảng điều khiển quản trị chạy thực tế trên Docker (ảnh chụp 27/12/2026)}\label{fig:web_admin_dash}
 \end{figure}
 
 \begin{figure}[H]
@@ -275,12 +275,12 @@ Giao diện người dùng duy nhất được triển khai trên nền Web Reac
 
 \section{Triển khai hạ tầng bằng Docker Compose}
 
-Hai container chạy chung mạng bridge (Hình~\ref{fig:docker}, Bảng~\ref{tab:ports}); dữ liệu SQLite nằm trong volume \code{c\_quiz\_db} (\code{/data/exam.db}). Biến môi trường chính gồm \code{ADMIN\_PASSWORD}, \code{MAX\_CONN\_PER\_IP} (\code{0} khi demo, \code{8} ở production), \code{SEED\_MOCK}, \code{DB\_PATH} và \code{PORT}.
+Ba container (\code{server}, \code{web}, \code{client-gui}) chạy chung mạng bridge (Hình~\ref{fig:docker}, Bảng~\ref{tab:ports}); dữ liệu SQLite nằm trong volume \code{c\_quiz\_db} (\code{/data/exam.db}). Biến môi trường chính gồm \code{ADMIN\_PASSWORD}, \code{MAX\_CONN\_PER\_IP} (\code{0} khi demo, \code{8} ở production), \code{SEED\_MOCK}, \code{DB\_PATH} và \code{PORT}.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\textwidth]{fig_docker.png}
-\caption{Mô hình triển khai hai container bằng Docker Compose}\label{fig:docker}
+\caption{Mô hình triển khai ba container bằng Docker Compose}\label{fig:docker}
 \end{figure}
 
 \begin{table}[H]
@@ -292,6 +292,7 @@ Hai container chạy chung mạng bridge (Hình~\ref{fig:docker}, Bảng~\ref{ta
 \midrule
 5001 & \code{c-quiz-server} (TCP 5000) & Kết nối TCP trực tiếp và script kiểm thử \\
 8080 & \code{c-quiz-web} & React static, \code{/api/health} và cổng WS \\
+6080 & \code{c-quiz-client-gui} (noVNC) & Màn hình desktop PyQt5 qua trình duyệt \\
 \bottomrule
 \end{tabularx}
 \end{table}

@@ -1,11 +1,11 @@
 \chapter*{TÓM TẮT NỘI DUNG}
 \addcontentsline{toc}{chapter}{TÓM TẮT NỘI DUNG}
 
-Báo cáo trình bày theo cấu trúc sáu chương của quyển đồ án SOICT về hệ thống thi trắc nghiệm trực tuyến theo mô hình client--server trên giao thức TCP (\code{c-quiz-server}, học phần IT4062). Hệ thống gồm máy chủ C11 đa luồng dùng socket POSIX không phụ thuộc thư viện mạng bậc cao, cơ sở dữ liệu SQLite 3 (chế độ WAL) với bảy bảng, giao diện Web React 18 gồm 11 trang kết nối qua cầu nối WebSocket Node.js, đóng gói bằng Docker Compose.
+Báo cáo trình bày theo cấu trúc sáu chương của quyển đồ án SOICT về hệ thống thi trắc nghiệm trực tuyến theo mô hình client--server trên giao thức TCP (\code{c-quiz-server}, học phần IT4062). Hệ thống gồm máy chủ C11 đa luồng dùng socket POSIX không phụ thuộc thư viện mạng bậc cao, cơ sở dữ liệu SQLite 3 (chế độ WAL) với bảy bảng, giao diện Web React 18 gồm 11 trang kết nối qua cầu nối WebSocket Node.js cùng client desktop PyQt5, đóng gói bằng Docker Compose.
 
 Giao thức tầng ứng dụng tự thiết kế dùng khung 4 byte độ dài (big-endian) kèm chuỗi UTF-8 phân tách bằng dấu \code{|}, gồm 27 lệnh, 7 sự kiện tự đẩy (\code{EVT|*}) và cơ chế thoát ký tự đặc biệt. Đề thi được sao chép bất biến sang bảng \code{room\_questions} tại thời điểm \code{START\_ROOM}, tách bạch hoàn toàn vai trò quản trị viên (chỉ quản lý và giám thị, bị chặn 6 lệnh dự thi) với thí sinh, đồng thời hỗ trợ khôi phục bài làm qua \code{RESUME rid=0}.
 
-Kết quả kiểm chứng thực tế trên cụm Docker Compose (\code{c-quiz-server}, \code{c-quiz-web}) đạt 22/22 ca kiểm tra chức năng qua \code{tools/demo\_features.py} và vượt qua 100\% ba kịch bản đo tải bằng \code{load\_test.py}: 500 người đăng nhập (p95: 258,7\,ms), 500 người luyện tập (p95 trả lời: 490,1\,ms) và phòng thi 50 thí sinh (p95 trả lời: 2,6\,ms, nộp bài: 3,3\,ms).
+Kết quả kiểm chứng thực tế trên cụm Docker Compose (\code{c-quiz-server}, \code{c-quiz-web}, \code{c-quiz-client-gui}) đạt 22/22 ca kiểm tra chức năng qua \code{tools/demo\_features.py} và vượt qua 100\% ba kịch bản đo tải bằng \code{load\_test.py}: 500 người đăng nhập (p95: 258,7\,ms), 500 người luyện tập (p95 trả lời: 490,1\,ms) và phòng thi 50 thí sinh (p95 trả lời: 2,6\,ms, nộp bài: 3,3\,ms).
 
 \vspace{0.4cm}
 \noindent\textbf{Từ khóa:} lập trình mạng, socket TCP, đóng khung thông điệp, Use Case, C11, pthread, SQLite WAL, WebSocket, React.
